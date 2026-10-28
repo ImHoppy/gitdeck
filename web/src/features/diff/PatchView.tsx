@@ -10,6 +10,7 @@ import styles from './Diff.module.css'
 import { type LineMode, useLineStaging } from './useLineStaging'
 import { useRepoTools } from '../repo-actions'
 import { BinarySize } from './BinarySize'
+import { copyText } from '../../lib/clipboard'
 
 const EMPTY: Set<number> = new Set()
 
@@ -61,7 +62,7 @@ export function PatchView({ repoId, file, patch, side }: Props) {
   const copySelected = () => {
     const lines = parseDiff(patch.text)
     const text = [...selected].sort((a, b) => a - b).map((i) => lines[i]?.text ?? '').join('\n')
-    void navigator.clipboard?.writeText(text)
+    copyText(text)
   }
 
   const menuItems = (): MenuItem[] => {

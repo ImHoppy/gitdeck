@@ -1,6 +1,7 @@
 import type { GitRef, RepoAction, ResetMode, Stash, SyncOutcome } from '../../protocol/types'
 import type { Browse } from '../../ui/Dialog/useDialogs'
 import type { MenuItem } from '../../ui/Menu/Menu'
+import { copyText } from '../../lib/clipboard'
 
 export type Commands = {
   run: (title: string, action: RepoAction) => Promise<SyncOutcome>
@@ -65,7 +66,7 @@ export function commitMenu(ctx: Ctx, sha: string, branchesHere: string[]): MenuI
     item('mixed', 'Reset current branch here (mixed)', () => void reset(ctx, sha, 'mixed')),
     item('hard', 'Reset current branch here (hard)…', () => void reset(ctx, sha, 'hard'), { danger: true }),
     'separator',
-    item('copy', 'Copy commit hash', () => void navigator.clipboard?.writeText(sha), { icon: 'copy' }),
+    item('copy', 'Copy commit hash', () => copyText(sha), { icon: 'copy' }),
   ]
 }
 

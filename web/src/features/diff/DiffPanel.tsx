@@ -23,6 +23,7 @@ import { IconButton } from '../../ui/IconButton/IconButton'
 import { Menu, type MenuItem } from '../../ui/Menu/Menu'
 import { Toast } from '../../ui/Toast/Toast'
 import { useRepoTools } from '../repo-actions'
+import { copyText } from '../../lib/clipboard'
 
 type Props = {
   repoId: number
@@ -67,7 +68,7 @@ export function DiffPanel({ repoId, target: base, title, parents = [], initialQu
       items.push(
         { key: 'editor', label: 'Open in editor', icon: 'editor', disabled: gone, onSelect: () => void tools.openInEditor(one.path) },
         { key: 'explorer', label: 'Show in file explorer', icon: 'folder', disabled: gone, onSelect: () => void tools.reveal(one.path) },
-        { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => void navigator.clipboard?.writeText(one.path) },
+        { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => copyText(one.path) },
       )
     }
     return items

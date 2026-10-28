@@ -8,6 +8,7 @@ import { VirtualList } from '../../ui/VirtualList/VirtualList'
 import { describeOutcome } from '../sync'
 import { isErrorLine } from './jobLines'
 import styles from './Jobs.module.css'
+import { copyText } from '../../lib/clipboard'
 
 const ROW = 18
 
@@ -30,7 +31,7 @@ export function JobConsole({ job, failed, onClose }: Props) {
           status={job.done && <span className={failed ? styles.error : styles.muted}>{describeOutcome(job.done)}</span>}
           onClose={onClose}
           tools={
-            <IconButton title="Copy the output" onClick={() => void navigator.clipboard.writeText(rows.join('\n'))}>
+            <IconButton title="Copy the output" onClick={() => copyText(rows.join('\n'))}>
               <Icon name="copy" size={12} />
             </IconButton>
           }

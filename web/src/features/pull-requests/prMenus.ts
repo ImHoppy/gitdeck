@@ -1,5 +1,6 @@
 import type { PrDetail } from '../../protocol/github'
 import type { MenuItem } from '../../ui/Menu/Menu'
+import { copyText } from '../../lib/clipboard'
 
 type RebaseDeps = {
   checkedOut: boolean
@@ -52,7 +53,7 @@ export function moreMenu(d: PrDetail, x: MoreDeps): MenuItem[] {
   if (d.state === 'CLOSED') items.push({ key: 'reopen', label: 'Reopen pull request', icon: 'restore', disabled: !x.canUpdate, onSelect: () => x.setState('Reopen', 'reopen') })
   items.push(
     'separator',
-    { key: 'copy', label: 'Copy link', icon: 'copy', onSelect: () => void navigator.clipboard?.writeText(d.url) },
+    { key: 'copy', label: 'Copy link', icon: 'copy', onSelect: () => copyText(d.url) },
     { key: 'refresh', label: 'Refresh', icon: 'refresh', onSelect: x.refresh },
   )
   return items

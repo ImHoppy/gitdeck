@@ -1,5 +1,6 @@
 import type { RepoSnapshot, SyncKind } from '../../protocol/types'
 import type { MenuItem } from '../../ui/Menu/Menu'
+import { copyText } from '../../lib/clipboard'
 
 export type TreeMenuDeps = {
   open: (id: number) => void
@@ -75,7 +76,7 @@ export function treeMenu(repo: RepoSnapshot, d: TreeMenuDeps): MenuItem[] {
     { key: 'editor', label: 'Open in editor', icon: 'editor', onSelect: () => d.openInEditor(repo.id) },
     { key: 'terminal', label: 'Open terminal here', icon: 'terminal', onSelect: () => d.reveal(repo.id, 'terminal') },
     { key: 'gitbash', label: 'Open git bash here', icon: 'terminal', onSelect: () => d.reveal(repo.id, 'gitbash') },
-    { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => void navigator.clipboard?.writeText(repo.path) },
+    { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => copyText(repo.path) },
     ...workspaceItems,
   )
   return items

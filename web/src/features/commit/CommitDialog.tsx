@@ -13,6 +13,7 @@ import { FileFilter, type FileListMode, ImagePreview, isImage, PatchView, useDif
 import { ChangeList } from './ChangeList'
 import styles from './CommitDialog.module.css'
 import { useCommitActions } from './useCommitActions'
+import { copyText } from '../../lib/clipboard'
 
 const WORKTREE: DiffTarget = { kind: 'worktree' }
 const INDEX: DiffTarget = { kind: 'index' }
@@ -171,7 +172,7 @@ export function CommitDialog({ repoId, onClose, onPush, standalone, onPopOut }: 
       items.push(
         { key: 'editor', label: 'Open in editor', icon: 'editor', disabled: one.kind === 'deleted', onSelect: () => void tools.openInEditor(one.path) },
         { key: 'explorer', label: 'Show in file explorer', icon: 'folder', disabled: one.kind === 'deleted', onSelect: () => void tools.reveal(one.path) },
-        { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => void navigator.clipboard.writeText(one.path) },
+        { key: 'copy', label: 'Copy path', icon: 'copy', onSelect: () => copyText(one.path) },
       )
     }
     if (!staged) {

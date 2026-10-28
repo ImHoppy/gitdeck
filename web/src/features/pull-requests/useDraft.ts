@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { gitd } from '../../protocol/client'
+import { randomId } from '../../lib/randomId'
 
 /** Pictures past this size are scaled down before upload, as a big screenshot rarely needs its pixels. */
 const DOWNSCALE_BYTES = 4 * 1024 * 1024
@@ -25,7 +26,7 @@ export const draftUrl = (draft: string, name: string) => `/api/gh/draft?draft=${
  * comment is sent with `gh --attach`, referenced in the text as `./name`.
  */
 export function useDraft() {
-  const [id, setId] = useState(() => crypto.randomUUID())
+  const [id, setId] = useState(() => randomId())
 
   const upload = useCallback(
     async (files: File[]): Promise<string[]> => {
@@ -44,11 +45,11 @@ export function useDraft() {
   )
 
   /** After a send: the next comment starts a new folder (gitd removed the old one). */
-  const reset = useCallback(() => setId(crypto.randomUUID()), [])
+  const reset = useCallback(() => setId(randomId()), [])
 
   const discard = useCallback(() => {
     void gitd.call('pr.discardDraft', { draft: id }).catch(() => {})
-    setId(crypto.randomUUID())
+    setId(randomId())
   }, [id])
 
   return useMemo(() => ({ id, upload, reset, discard }), [id, upload, reset, discard])
