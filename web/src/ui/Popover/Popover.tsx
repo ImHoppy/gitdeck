@@ -24,8 +24,10 @@ export function Popover({ at, onClose, owner, className, role, children }: Props
     const panel = ref.current?.getBoundingClientRect()
     if (!panel) return
     const [x, top, bottom] = 'x' in at && !('width' in at) ? [at.x, at.y, at.y] : [at.left, at.top - 2, at.bottom + 2]
-    const left = Math.min(Math.max(MARGIN, x), window.innerWidth - panel.width - MARGIN)
-    const y = bottom + panel.height > window.innerHeight - MARGIN ? Math.max(MARGIN, top - panel.height) : bottom
+    const left = Math.max(MARGIN, Math.min(x, window.innerWidth - panel.width - MARGIN))
+    const y = bottom + panel.height > window.innerHeight - MARGIN
+      ? Math.max(MARGIN, Math.min(top - panel.height, window.innerHeight - panel.height - MARGIN))
+      : bottom
     setPos({ left, top: y })
   }, [at])
 
@@ -63,7 +65,11 @@ export function Popover({ at, onClose, owner, className, role, children }: Props
       ref={ref}
       className={className}
       role={role}
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
+      style={{
+        maxWidth: `calc(100vw - ${2 * MARGIN}px)`,
+        maxHeight: `calc(100vh - ${2 * MARGIN}px)`,
+        ...(pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }),
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}
