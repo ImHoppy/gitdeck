@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -28,6 +30,14 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.parseColor("#1e1e1e"));
         getWindow().setNavigationBarColor(Color.parseColor("#1e1e1e"));
+        // Android 15 draws edge to edge: keep the page clear of the status bar, nav bar and keyboard
+        View root = getWindow().getDecorView();
+        root.setBackgroundColor(Color.parseColor("#1e1e1e"));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+            findViewById(android.R.id.content).setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
         String url = prefs().getString(KEY, null);
         if (url == null) showSetup(null);
         else open(url, state);
@@ -53,6 +63,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        getWindow().getDecorView().requestApplyInsets();
         if (state == null || web.restoreState(state) == null) web.loadUrl(url);
     }
 
@@ -91,6 +102,7 @@ public class MainActivity extends Activity {
         });
         box.addView(go);
         setContentView(box);
+        getWindow().getDecorView().requestApplyInsets();
     }
 
     @Override
