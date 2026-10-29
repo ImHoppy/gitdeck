@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { parseDiff } from '../../lib/diffLines'
 import { useNarrow } from '../../lib/useNarrow'
+import { navBack, useNavState } from '../../lib/navState'
 import { useSwipe } from '../../lib/useSwipe'
 import { usePaneSize } from '../../lib/usePaneSize'
 import { useWordDiff } from '../../lib/wordDiffSetting'
@@ -53,8 +54,12 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
   const commentsHeight = usePaneSize('prLineComments', 220, 80, 900)
   const wordDiff = useWordDiff()
   const narrow = useNarrow()
-  const [showDiff, setShowDiff] = useState(initialPath !== null)
-  const edgeSwipe = useSwipe({ onRight: () => setShowDiff(false), edge: 32 })
+  // a history entry, so Android's Back gesture returns from a file to the list
+  const fileKey = `prFile:${detail.number}`
+  const [showDiff, pushShowDiff, replaceShowDiff] = useNavState(fileKey, initialPath !== null)
+  // opened straight on a file there is no entry to go back to
+  const toList = () => (history.state?.[fileKey] ? navBack() : replaceShowDiff(false))
+  const edgeSwipe = useSwipe({ onRight: toList, edge: 32 })
 
   if (error) return <div className={styles.empty}>{error}</div>
   if (!files) return <div className={styles.empty}><Spinner /></div>
@@ -69,7 +74,7 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
           onSelect={(f) => {
             setPicked(f.path)
             setLine(null)
-            setShowDiff(true)
+            if (narrow && !showDiff) pushShowDiff(true)
           }}
         />
       </div>}
@@ -80,7 +85,7 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
             path={file.path}
             index={files.indexOf(file)}
             count={files.length}
-            onBack={() => setShowDiff(false)}
+            onBack={toList}
             onStep={(d) => {
               setPicked(files[files.indexOf(file) + d].path)
               setLine(null)
