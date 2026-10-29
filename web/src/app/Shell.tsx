@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react'
 import { clickStatusItem, useStatusItem, useStatusItems } from '../lib/statusBar'
 import { dismissAllToasts, useToastCount } from '../ui/Toast/openToasts'
 import { StatusBar } from '../ui/StatusBar/StatusBar'
+import { AppBanner } from './AppBanner'
 import styles from './App.module.css'
 
 const BAR_HEIGHT = '22px'
@@ -27,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [])
   return (
     <div className={styles.shell}>
+      <AppBanner />
       <div className={styles.shellBody}>{children}</div>
       <StatusBar items={items} onClick={clickStatusItem} />
     </div>

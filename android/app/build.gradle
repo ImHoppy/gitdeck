@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'dev.gitdeck'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.gitdeck'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.2.3'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// gitd serves the APK from its embedded web build, for the page's "get the app" banner
+tasks.register('publishApk', Copy) {
+    dependsOn 'assembleDebug'
+    from layout.buildDirectory.file('outputs/apk/debug/app-debug.apk')
+    into rootProject.file('../web/public')
+    rename { 'gitdeck.apk' }
+}
