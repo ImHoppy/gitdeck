@@ -122,7 +122,7 @@ export function PullRequestsView({ workspace, availability, place, push, replace
   const showList = !narrow || (!place.pr && !place.create)
   return (
     <div className={styles.view}>
-      <PrToolbar
+      {showList && <PrToolbar
         lead={lead}
         repos={repoOptions}
         repo={selectorValue}
@@ -149,7 +149,7 @@ export function PullRequestsView({ workspace, availability, place, push, replace
         onRefresh={prs.refresh}
         onNew={selectedLink ? () => push({ ...place, pr: null, create: currentBranch(selectedLink.id) ?? '' }) : null}
         pop={pop}
-      />
+      />}
       {prs.error && <div className={styles.error}>{prs.error}</div>}
       <div className={styles.body}>
         {showList && (

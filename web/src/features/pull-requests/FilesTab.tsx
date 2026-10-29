@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { parseDiff } from '../../lib/diffLines'
+import { useNarrow } from '../../lib/useNarrow'
+import { useSwipe } from '../../lib/useSwipe'
 import { usePaneSize } from '../../lib/usePaneSize'
 import { useWordDiff } from '../../lib/wordDiffSetting'
 import type { DraftThread, PrDetail, ReviewThread } from '../../protocol/github'
@@ -10,6 +12,7 @@ import { Resizer } from '../../ui/Resizer/Resizer'
 import { Spinner } from '../../ui/Spinner/Spinner'
 import { FileList, ImagePreview, isImage, useDiffFiles, usePatch } from '../diff'
 import styles from './Conversation.module.css'
+import { FileBar } from './FileBar'
 import { LineComments } from './LineComments'
 import type { PendingReview } from './usePendingReview'
 import { threadsAt } from './timelineEntries'
@@ -49,13 +52,16 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
   const listWidth = usePaneSize('prFiles', 260, 140, 700)
   const commentsHeight = usePaneSize('prLineComments', 220, 80, 900)
   const wordDiff = useWordDiff()
+  const narrow = useNarrow()
+  const [showDiff, setShowDiff] = useState(initialPath !== null)
+  const edgeSwipe = useSwipe({ onRight: () => setShowDiff(false), edge: 32 })
 
   if (error) return <div className={styles.empty}>{error}</div>
   if (!files) return <div className={styles.empty}><Spinner /></div>
   const lineThreads = line ? (onFile.get(`${line.side}:${line.line}`) ?? []) : []
   return (
-    <div className={styles.files}>
-      <div className={styles.fileList} style={{ width: listWidth.size }}>
+    <div className={`${styles.files} ${narrow ? styles.filesNarrow : ''}`}>
+      {(!narrow || !showDiff) && <div className={styles.fileList} style={narrow ? undefined : { width: listWidth.size }}>
         <FileList
           files={files}
           selected={file?.path ?? null}
@@ -63,11 +69,24 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
           onSelect={(f) => {
             setPicked(f.path)
             setLine(null)
+            setShowDiff(true)
           }}
         />
-      </div>
-      <Resizer axis="x" onDrag={listWidth.drag} onDone={listWidth.save} />
-      <div className={styles.diffSide}>
+      </div>}
+      {!narrow && <Resizer axis="x" onDrag={listWidth.drag} onDone={listWidth.save} />}
+      {(!narrow || showDiff) && <div className={styles.diffSide} {...(narrow ? edgeSwipe : {})}>
+        {narrow && file && (
+          <FileBar
+            path={file.path}
+            index={files.indexOf(file)}
+            count={files.length}
+            onBack={() => setShowDiff(false)}
+            onStep={(d) => {
+              setPicked(files[files.indexOf(file) + d].path)
+              setLine(null)
+            }}
+          />
+        )}
         <div className={styles.diffBody}>
           {picture && file && <ImagePreview repoId={repoId} file={file} target={target} />}
           {patch?.error && <div className={styles.empty}>{patch.error}</div>}
@@ -103,7 +122,7 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
             </div>
           </>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

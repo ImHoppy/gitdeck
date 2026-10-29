@@ -392,3 +392,47 @@
   color: var(--accent);
   text-decoration: none;
 }
+
+.filesNarrow .fileList {
+  flex: 1;
+}
+
+.fileBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.fileBar button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.up {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+.fileBarPath {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  white-space: nowrap;
+}
+
+.fileBarDir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+}
+
+.fileBarCount {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
