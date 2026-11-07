@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { parseDiff } from '../../lib/diffLines'
 import { useNarrow } from '../../lib/useNarrow'
 import { navBack, useNavState } from '../../lib/navState'
-import { useSwipe } from '../../lib/useSwipe'
+import { useDragReveal } from '../../lib/useDragReveal'
 import { usePaneSize } from '../../lib/usePaneSize'
 import { useWordDiff } from '../../lib/wordDiffSetting'
 import type { DraftThread, PrDetail, ReviewThread } from '../../protocol/github'
@@ -59,14 +59,14 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
   const [showDiff, pushShowDiff, replaceShowDiff] = useNavState(fileKey, initialPath !== null)
   // opened straight on a file there is no entry to go back to
   const toList = () => (history.state?.[fileKey] ? navBack() : replaceShowDiff(false))
-  const edgeSwipe = useSwipe({ onRight: toList, edge: 32 })
+  const dragReveal = useDragReveal<HTMLDivElement>({ enabled: narrow && showDiff, edge: 32, onCommit: toList })
 
   if (error) return <div className={styles.empty}>{error}</div>
   if (!files) return <div className={styles.empty}><Spinner /></div>
   const lineThreads = line ? (onFile.get(`${line.side}:${line.line}`) ?? []) : []
   return (
-    <div className={`${styles.files} ${narrow ? styles.filesNarrow : ''}`}>
-      {(!narrow || !showDiff) && <div className={styles.fileList} style={narrow ? undefined : { width: listWidth.size }}>
+    <div className={`${styles.files} ${narrow ? styles.filesNarrow : ''} ${narrow && showDiff ? styles.diffOpen : ''}`}>
+      <div className={styles.fileList} style={narrow ? undefined : { width: listWidth.size }}>
         <FileList
           files={files}
           selected={file?.path ?? null}
@@ -77,9 +77,9 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
             if (narrow && !showDiff) pushShowDiff(true)
           }}
         />
-      </div>}
+      </div>
       {!narrow && <Resizer axis="x" onDrag={listWidth.drag} onDone={listWidth.save} />}
-      {(!narrow || showDiff) && <div className={styles.diffSide} {...(narrow ? edgeSwipe : {})}>
+      <div className={styles.diffSide} ref={dragReveal.ref}>
         {narrow && file && (
           <FileBar
             path={file.path}
@@ -127,7 +127,7 @@ export function FilesTab({ repoId, detail, target, threads, review, links, actio
             </div>
           </>
         )}
-      </div>}
+      </div>
     </div>
   )
 }

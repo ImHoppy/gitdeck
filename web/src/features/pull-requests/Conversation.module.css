@@ -249,6 +249,35 @@
   flex-direction: column;
 }
 
+/* both panes stay mounted, stacked and slid with transforms, so a drag can move the diff pane
+   over the list live instead of the two abruptly swapping */
+.filesNarrow {
+  position: relative;
+  overflow: hidden;
+}
+
+.filesNarrow .fileList,
+.filesNarrow .diffSide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+
+.filesNarrow .fileList {
+  z-index: 1;
+}
+
+.filesNarrow .diffSide {
+  z-index: 2;
+  background: var(--bg);
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+}
+
+.filesNarrow.diffOpen .diffSide {
+  transform: translateX(0);
+}
+
 .diffBody {
   flex: 1;
   min-height: 0;
@@ -391,10 +420,6 @@
 .check a {
   color: var(--accent);
   text-decoration: none;
-}
-
-.filesNarrow .fileList {
-  flex: 1;
 }
 
 .fileBar {
