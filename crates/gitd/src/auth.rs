@@ -3,6 +3,7 @@ use std::path::Path;
 
 const TOKEN_FILE: &str = "token";
 pub const COOKIE: &str = "gitdeck_token";
+pub const COOKIE_MAX_AGE_SECS: u64 = 7 * 24 * 60 * 60;
 
 pub fn load_or_create(dir: &Path) -> anyhow::Result<String> {
     let path = dir.join(TOKEN_FILE);

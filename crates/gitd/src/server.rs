@@ -178,7 +178,12 @@ async fn login(State(app): State<Shared>, Query(q): Query<HashMap<String, String
     if q.get("token") != Some(&app.token) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let cookie = format!("{}={}; HttpOnly; SameSite=Strict; Path=/", auth::COOKIE, app.token);
+    let cookie = format!(
+        "{}={}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
+        auth::COOKIE,
+        app.token,
+        auth::COOKIE_MAX_AGE_SECS
+    );
     let to = q.get("open").map_or("/".to_string(), |p| format!("/?open={}", browser::encode(p)));
     ([(header::SET_COOKIE, cookie)], Redirect::to(&to)).into_response()
 }
