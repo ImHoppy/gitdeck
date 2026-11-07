@@ -100,20 +100,32 @@
   flex-direction: column;
 }
 
+/* both panes stay mounted, stacked and slid with transforms, so a drag can move the repo/pulls
+   pane over the repo list live instead of the two abruptly swapping */
+.narrow .layout {
+  position: relative;
+  overflow: hidden;
+}
+
 .narrow .left {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  z-index: 1;
 }
 
 .narrow .main {
-  display: none;
-}
-
-.narrow.repoOpen .left {
-  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  z-index: 2;
+  background: var(--bg);
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
 }
 
 .narrow.repoOpen .main {
-  display: flex;
+  transform: translateX(0);
 }
 
 .wideOnly {

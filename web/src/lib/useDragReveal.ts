@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 
 type Options = {
   enabled: boolean
@@ -37,8 +37,7 @@ function animate(el: HTMLElement, from: number, to: number, onDone?: () => void)
  */
 export function useDragReveal<T extends HTMLElement>({ enabled, edge, onCommit }: Options) {
   const ref = useRef<T>(null)
-  const onCommitRef = useRef(onCommit)
-  onCommitRef.current = onCommit
+  const commit = useEffectEvent(onCommit)
 
   useEffect(() => {
     const el = ref.current
@@ -92,7 +91,7 @@ export function useDragReveal<T extends HTMLElement>({ enabled, edge, onCommit }
         animate(el, dx, s.width, () => {
           el.style.transform = ''
           el.style.transition = ''
-          onCommitRef.current()
+          commit()
         })
       } else {
         animate(el, dx, 0, () => {

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import { Icon } from '../../ui/Icon/Icon'
 import { IconButton } from '../../ui/IconButton/IconButton'
 import styles from './PullRequests.module.css'
 import type { PrAvailability } from './usePrStatus'
 
 /** Why the PR view is empty, and what to do on the host. Gitdeck never asks for a login itself. */
-export function PrUnavailable({ availability, lead }: { availability: PrAvailability; lead?: ReactNode }) {
+export function PrUnavailable({ availability, lead, onBack }: { availability: PrAvailability; lead?: ReactNode; onBack?: () => void }) {
   const { status, repos, ready } = availability
   let text: ReactNode
   if (!status) text = 'Asking gitd…'
@@ -15,7 +16,16 @@ export function PrUnavailable({ availability, lead }: { availability: PrAvailabi
   else if (ready && repos.length === 0) text = 'No repo of this workspace has a remote on GitHub.'
   return (
     <div className={styles.view}>
-      {lead && <div className={styles.toolbar}>{lead}</div>}
+      {(lead || onBack) && (
+        <div className={styles.toolbar}>
+          {lead}
+          {onBack && (
+            <IconButton title="Back to the repositories" onClick={onBack}>
+              <Icon name="folder" /> Repos
+            </IconButton>
+          )}
+        </div>
+      )}
       <div className={styles.unavailable}>
         <p>{text}</p>
         {status?.enabled && <IconButton title="Check gh again" onClick={availability.recheck}>Check again</IconButton>}

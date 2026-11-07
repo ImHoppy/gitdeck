@@ -9,6 +9,7 @@ import styles from './PullRequests.module.css'
 
 type Props = {
   lead?: ReactNode
+  onBack?: () => void
   repos: [string, string][]
   repo: string
   onRepo: (repo: string) => void
@@ -39,10 +40,15 @@ const STATES: [ListState, string][] = [
   ['merged', 'Merged'],
 ]
 
-export function PrToolbar({ lead, repos, repo, onRepo, state, onState, scope, onScope, filters, filter, onFilter, loading, onRefresh, onNew, pop }: Props) {
+export function PrToolbar({ lead, onBack, repos, repo, onRepo, state, onState, scope, onScope, filters, filter, onFilter, loading, onRefresh, onNew, pop }: Props) {
   return (
     <div className={styles.toolbar}>
       {lead}
+      {onBack && (
+        <IconButton title="Back to the repositories" onClick={onBack}>
+          <Icon name="folder" /> Repos
+        </IconButton>
+      )}
       <Select value={repo} options={repos} onChange={onRepo} title="Repository" />
       <Select value={state} options={STATES} onChange={onState} title="State" />
       <span className={styles.chips}>

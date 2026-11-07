@@ -17,6 +17,7 @@ import { useDialogs } from '../ui/Dialog/useDialogs'
 import { Resizer } from '../ui/Resizer/Resizer'
 import { usePaneSize } from '../lib/usePaneSize'
 import { useNarrow } from '../lib/useNarrow'
+import { useDragReveal } from '../lib/useDragReveal'
 import type { RepoSnapshot } from '../protocol/types'
 import { Icon } from '../ui/Icon/Icon'
 import { IconButton } from '../ui/IconButton/IconButton'
@@ -24,7 +25,7 @@ import { Menu, type MenuItem } from '../ui/Menu/Menu'
 import { Toast } from '../ui/Toast/Toast'
 import { pickFolder } from '../lib/pickFolder'
 import { loadLastRepo, saveLastRepo } from '../lib/lastRepo'
-import { useNavState } from '../lib/navState'
+import { navBack, useNavState } from '../lib/navState'
 import { openRepoWindow, repoWindowOnDoubleClick } from '../lib/repoWindow'
 import { inGitdeckWindow, ZOOM_LEVELS } from '../lib/zoom'
 import styles from './App.module.css'
@@ -97,15 +98,18 @@ function Browse() {
     workspace && place.repo && workspace.name === place.project
       ? (workspace.repos.find((r) => samePath(r.path, place.repo!))?.id ?? null)
       : null
-  const [showRepo, setShowRepo] = useState(false)
+  // a history entry, so Android's Back gesture / button returns from the repo to the repo list
+  const [showRepo, pushShowRepo, replaceShowRepo] = useNavState('mainOpen', false)
+  const openMain = useCallback(() => pushShowRepo(true), [pushShowRepo])
+  const closeMain = useCallback(() => (history.state?.mainOpen ? navBack() : replaceShowRepo(false)), [replaceShowRepo])
   const pickRepo = useCallback(
     (id: number) => {
       const repo = workspace?.repos.find((r) => r.id === id)
       if (!workspace || !repo) return
       go({ project: workspace.name, repo: repo.path })
-      setShowRepo(true)
+      openMain()
     },
-    [workspace, go],
+    [workspace, go, openMain],
   )
   const [openError, setOpenError] = useState<string | null>(null)
   useOpenParam(workspace, pickRepo, open, setOpenError)
@@ -116,7 +120,7 @@ function Browse() {
     if (project === shownProject.current) return
     if (!project) {
       close()
-      setShowRepo(false)
+      replaceShowRepo(false)
       return
     }
     void open(project).then((ws) => {
@@ -125,7 +129,7 @@ function Browse() {
       const found = ws.repos.find((r) => r.path === last) ?? (ws.repos.length === 1 ? ws.repos[0] : undefined)
       if (!found) return
       replacePlace({ project, repo: found.path })
-      setShowRepo(true)
+      replaceShowRepo(true)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place.project])
@@ -157,8 +161,11 @@ function Browse() {
   const tree = useTreeCommands()
   const theme = useTheme()
   const server = useServerInfo()
-  const revealRepo = useCallback(() => setShowRepo(true), [])
+  const revealRepo = useCallback(() => openMain(), [openMain])
   const pulls = usePullsMode({ workspace, selectedId, settingKey: server.info?.githubPrs, revealRepo })
+  // the PR list and file diff have their own edge-drag back gesture; this one only applies above them
+  const mainTopLevel = pulls.mode !== 'pulls' || (!pulls.place.pr && !pulls.place.create)
+  const mainDrag = useDragReveal<HTMLElement>({ enabled: narrow && repoOpen && mainTopLevel, edge: 32, onCommit: closeMain })
   const [pullsVisited, setPullsVisited] = useState(false)
   const toggle = pulls.availability.status?.enabled ? (
     <ModeToggle
@@ -319,7 +326,7 @@ function Browse() {
         ) : null}
       </aside>
       {!narrow && <Resizer axis="x" onDrag={treeWidth.drag} onDone={treeWidth.save} />}
-      <main className={styles.main}>
+      <main className={styles.main} ref={mainDrag.ref}>
         {tree.error && (
           <Toast tone="bad" title={tree.error} onDismiss={tree.clearError} />
         )}
@@ -353,6 +360,7 @@ function Browse() {
               replace={pulls.replace}
               currentRepoId={selectedId}
               lead={toggle}
+              onBack={narrow ? closeMain : undefined}
               pop={{
                 title: 'Open the pull requests in their own window',
                 run: () => {
@@ -366,7 +374,7 @@ function Browse() {
         )}
         <div className={pulls.mode === 'pulls' ? styles.hiddenPane : styles.modePane}>
         {selected?.initialized && !selected.excluded ? (
-          <RepoView key={selected.id} repo={selected} workspace={workspace.name} onBack={narrow ? () => setShowRepo(false) : undefined}
+          <RepoView key={selected.id} repo={selected} workspace={workspace.name} onBack={narrow ? closeMain : undefined}
             lead={toggle}
             prs={
               pulls.availability.ready && pulls.link

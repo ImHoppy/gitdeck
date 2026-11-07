@@ -35,12 +35,14 @@ type Props = {
   /** The repo shown in the main window, picked when the view has none yet. */
   currentRepoId: number | null
   lead?: ReactNode
+  /** Narrow only: back to the repo list, when the list (not the detail) is what's showing. */
+  onBack?: () => void
   pop?: { title: string; run: () => void }
   onShowInHistory: (repoId: number, rev: string) => void
 }
 
 /** The PR list on the left, the whole selected PR on the right, like an email client. */
-export function PullRequestsView({ workspace, availability, place, push, replace, currentRepoId, lead, pop, onShowInHistory }: Props) {
+export function PullRequestsView({ workspace, availability, place, push, replace, currentRepoId, lead, onBack, pop, onShowInHistory }: Props) {
   const { repos: links, ready } = availability
   const [state, setState] = useSessionState<ListState>('pulls.state', 'open')
   const [scope, setScope] = useSessionState<Scope>('pulls.scope', 'all')
@@ -117,13 +119,14 @@ export function PullRequestsView({ workspace, availability, place, push, replace
     return () => window.removeEventListener('keydown', onKey)
   }, [refresh])
 
-  if (!ready || links.length === 0) return <PrUnavailable availability={availability} lead={lead} />
+  if (!ready || links.length === 0) return <PrUnavailable availability={availability} lead={lead} onBack={narrow ? onBack : undefined} />
   const showDetail = !narrow || !!place.pr || !!place.create
   const showList = !narrow || (!place.pr && !place.create)
   return (
     <div className={styles.view}>
       {showList && <PrToolbar
         lead={lead}
+        onBack={narrow ? onBack : undefined}
         repos={repoOptions}
         repo={selectorValue}
         onRepo={(repo) => push({ ...place, repo, pr: null, prRepo: null, create: null })}
