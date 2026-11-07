@@ -1,8 +1,11 @@
 package dev.gitdeck;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -24,6 +27,8 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private static final String KEY = "url";
     private WebView web;
+    /** scheme://host[:port] of the gitd server; anything else is handed off to the system browser. */
+    private String origin;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,6 +53,7 @@ public class MainActivity extends Activity {
     }
 
     private void open(String url, Bundle state) {
+        origin = originOf(url);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#1e1e1e"));
         WebSettings s = web.getSettings();
@@ -57,6 +63,18 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " gitdeck-app");
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri uri = req.getUrl();
+                if (origin != null && origin.equals(originOf(uri.toString()))) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (ActivityNotFoundException e) {
+                    // nothing installed can open it; stay put
+                }
+                return true;
+            }
+
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame()) showSetup("Can't reach gitd: " + err.getDescription());
@@ -125,5 +143,14 @@ public class MainActivity extends Activity {
         if (code != KeyEvent.KEYCODE_BACK) return super.onKeyLongPress(code, e);
         showSetup(null);
         return true;
+    }
+
+    private static String originOf(String url) {
+        Uri u = Uri.parse(url);
+        String scheme = u.getScheme();
+        String host = u.getHost();
+        if (scheme == null || host == null) return null;
+        int port = u.getPort();
+        return scheme + "://" + host + (port >= 0 ? ":" + port : "");
     }
 }
