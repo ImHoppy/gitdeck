@@ -24,6 +24,7 @@ export const navPush = (key: string, value: unknown) => write({ [key]: value }, 
 export const navReplace = (key: string, value: unknown) => write({ [key]: value }, false)
 /** Several keys in one history entry, so one Back restores them all (a jump to another repo's PR). */
 export const navPushMany = (values: Record<string, unknown>) => write(values, true)
+export const navReplaceMany = (values: Record<string, unknown>) => write(values, false)
 export const navBack = () => history.back()
 export const navForward = () => history.forward()
 

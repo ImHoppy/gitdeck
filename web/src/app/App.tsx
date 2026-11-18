@@ -25,7 +25,7 @@ import { Menu, type MenuItem } from '../ui/Menu/Menu'
 import { Toast } from '../ui/Toast/Toast'
 import { pickFolder } from '../lib/pickFolder'
 import { loadLastRepo, saveLastRepo } from '../lib/lastRepo'
-import { navBack, useNavState } from '../lib/navState'
+import { navBack, navPushMany, navReplaceMany, useNavState } from '../lib/navState'
 import { openRepoWindow, repoWindowOnDoubleClick } from '../lib/repoWindow'
 import { inGitdeckWindow, ZOOM_LEVELS } from '../lib/zoom'
 import styles from './App.module.css'
@@ -99,9 +99,12 @@ function Browse() {
       ? (workspace.repos.find((r) => samePath(r.path, place.repo!))?.id ?? null)
       : null
   // a history entry, so Android's Back gesture / button returns from the repo to the repo list
-  const [showRepo, pushShowRepo, replaceShowRepo] = useNavState('mainOpen', false)
-  const openMain = useCallback(() => pushShowRepo(true), [pushShowRepo])
-  const closeMain = useCallback(() => (history.state?.mainOpen ? navBack() : replaceShowRepo(false)), [replaceShowRepo])
+  const [showRepo, , replaceShowRepo] = useNavState('mainOpen', false)
+  const openMain = useCallback(() => navPushMany({ mainOpen: true, mainPushed: true }), [])
+  const closeMain = useCallback(
+    () => (history.state?.mainPushed ? navBack() : navReplaceMany({ mainOpen: false, mainPushed: false })),
+    [],
+  )
   const pickRepo = useCallback(
     (id: number) => {
       const repo = workspace?.repos.find((r) => r.id === id)
@@ -129,7 +132,7 @@ function Browse() {
       const found = ws.repos.find((r) => r.path === last) ?? (ws.repos.length === 1 ? ws.repos[0] : undefined)
       if (!found) return
       replacePlace({ project, repo: found.path })
-      replaceShowRepo(true)
+      navReplaceMany({ mainOpen: true, mainPushed: false })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place.project])
