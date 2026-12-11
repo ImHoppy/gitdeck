@@ -33,7 +33,7 @@ export function useJobs(openId: number | null) {
         const old = all.get(u.id)
         const merged = mergeJob(old, u)
         const bad = failed(merged)
-        const shown = merged.done ? bad : (old?.shown ?? false)
+        const shown = merged.done ? bad && !merged.background : (old?.shown ?? false)
         if (!old && !merged.done && !merged.background) {
           const t = setTimeout(() => {
             timers.delete(t)
