@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { githubRef, isAttachment, resolveHref } from './links'
+import { isAttachment, prRef, resolveHref } from './links'
 
 describe('resolveHref', () => {
   const links = { repo: 'a/b', head: 'feat' }
@@ -23,9 +23,9 @@ describe('resolveHref', () => {
 })
 
 test('github PR links and attachments', () => {
-  expect(githubRef('https://github.com/AvaCreation/ui/pull/45')).toEqual({ repo: 'AvaCreation/ui', number: 45 })
-  expect(githubRef('https://github.com/a/b/issues/3#x')).toEqual({ repo: 'a/b', number: 3 })
-  expect(githubRef('https://github.com/a/b')).toBeNull()
+  expect(prRef('https://github.com/AvaCreation/ui/pull/45', null)).toEqual({ repo: 'AvaCreation/ui', number: 45 })
+  expect(prRef('https://github.com/a/b/issues/3#x', 'a/b')).toEqual({ repo: 'a/b', number: 3 })
+  expect(prRef('https://github.com/a/b', null)).toBeNull()
   expect(isAttachment('https://github.com/user-attachments/assets/1f2e-aa')).toBe(true)
   expect(isAttachment('https://github.com/user-attachments/assets/1f2e-aa.png')).toBe(false)
 })

@@ -1,5 +1,5 @@
-//! The pull request view's GitHub side, opt-in (`github_prs`). Every call goes through the host's
-//! own `gh` login, so gitdeck never holds or asks for a token.
+//! The pull request view's hosted side, opt-in (`github_prs`). Every call goes through the host's
+//! own login (`gh` for GitHub, `fj` for Forgejo hosts), so gitdeck never holds or asks for a token.
 
 pub mod cache;
 pub mod http;
@@ -9,7 +9,7 @@ mod lists;
 
 pub use lists::PrList;
 
-use crate::events::Event;
+use crate::{command_log::CommandLog, events::Event, forgejo::Forgejo};
 use anyhow::bail;
 use gitcore::{
     commands::{
@@ -49,6 +49,7 @@ pub struct Github {
     /// Per clone: the branch left by "Switch to this branch" and the stash made then.
     switched: Mutex<HashMap<PathBuf, SwitchedFrom>>,
     events: broadcast::Sender<Event>,
+    pub forgejo: Forgejo,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -80,7 +81,7 @@ pub fn gh_error(e: RunError) -> anyhow::Error {
 }
 
 impl Github {
-    pub fn new(enabled: bool, events: broadcast::Sender<Event>) -> Self {
+    pub fn new(enabled: bool, events: broadcast::Sender<Event>, log: Arc<CommandLog>) -> Self {
         Self {
             enabled: AtomicBool::new(enabled),
             availability: Mutex::new(None),
@@ -91,6 +92,7 @@ impl Github {
             cache: cache::Cache::default(),
             switched: Mutex::default(),
             events,
+            forgejo: Forgejo::new(log),
         }
     }
 
@@ -118,11 +120,27 @@ impl Github {
         found
     }
 
-    /// Refuses unless the feature is on and gh has a login.
-    pub async fn ready(&self, runner: &ProcessRunner) -> anyhow::Result<String> {
+    pub fn ensure_enabled(&self) -> anyhow::Result<()> {
         if !self.enabled() {
             bail!("pull requests are off (Settings)");
         }
+        Ok(())
+    }
+
+    /// Refuses unless the feature is on and the repo's host has a login: gh's, or fj's.
+    pub async fn ready_for(&self, runner: &ProcessRunner, repo: &GithubRepo) -> anyhow::Result<String> {
+        match &repo.host {
+            Some(host) => {
+                self.ensure_enabled()?;
+                self.forgejo.viewer(host).await
+            }
+            None => self.ready(runner).await,
+        }
+    }
+
+    /// Refuses unless the feature is on and gh has a login.
+    pub async fn ready(&self, runner: &ProcessRunner) -> anyhow::Result<String> {
+        self.ensure_enabled()?;
         match self.availability(runner, false).await {
             GhAvailability::Ready { login } => Ok(login),
             GhAvailability::LoggedOut => bail!("gh is not logged in: run `gh auth login` on the host"),
@@ -131,7 +149,7 @@ impl Github {
         }
     }
 
-    /// The remote and GitHub repo of the clone at `path`, if it has one on GitHub.
+    /// The remote and hosted repo of the clone at `path`, if it has one on GitHub or a Forgejo host.
     pub async fn remote_of(&self, runner: &ProcessRunner, path: &Path, reload: bool) -> Option<(String, GithubRepo)> {
         if !reload {
             if let Some(known) = lock(&self.remotes).get(path) {
@@ -139,7 +157,7 @@ impl Github {
             }
         }
         let out = runner.run_ok(path, remote::LIST_ARGS).await.ok()?;
-        let found = remote::github_remote(&remote::parse(&out));
+        let found = remote::hosted_remote(&remote::parse(&out), &self.forgejo.hosts().await);
         lock(&self.remotes).insert(path.to_path_buf(), found.clone());
         found
     }
@@ -166,13 +184,10 @@ impl Github {
         }
         let gh = self.clone();
         tokio::spawn(async move {
-            if !matches!(gh.availability(&runner, false).await, GhAvailability::Ready { .. }) {
-                return;
-            }
             let mut seen = std::collections::HashSet::new();
             for path in paths {
                 let Some((_, repo)) = gh.remote_of(&runner, &path, false).await else { continue };
-                if seen.insert(key(&repo)) {
+                if seen.insert(key(&repo)) && gh.ready_for(&runner, &repo).await.is_ok() {
                     let _ = gh.list(&runner, &path, &repo, &Query::open(), false, None).await;
                 }
             }

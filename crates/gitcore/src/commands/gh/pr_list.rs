@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn request_asks_both_states_for_closed() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         let query = Query { state: ListState::Closed, ..Query::open() };
         let body: serde_json::Value = serde_json::from_slice(&request(&repo, &query, 25, Some("c1"))).unwrap();
         assert_eq!(body["variables"]["states"], json!(["CLOSED", "MERGED"]));
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn mine_and_review_are_searches() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         let query = Query { state: ListState::Closed, scope: Scope::Mine, ..Query::open() };
         let body: serde_json::Value = serde_json::from_slice(&request(&repo, &query, 25, None)).unwrap();
         assert_eq!(body["variables"]["q"], "repo:a/b is:pr is:closed author:@me sort:updated-desc");

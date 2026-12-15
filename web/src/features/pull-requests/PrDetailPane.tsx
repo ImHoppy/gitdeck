@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { commitUrl } from '../../lib/forge'
 import { useSessionState } from '../../lib/useSessionState'
 import { gitd } from '../../protocol/client'
 import type { DraftThread, Mutation, RepoInfo, ReviewEvent } from '../../protocol/github'
@@ -77,7 +78,7 @@ export function PrDetailPane({ target, number, tab, onTab, local, handlers, onSh
   }, [local, ops.button])
 
   const mutate = useCallback((label: string, m: Mutation) => actions.mutate(label, m), [actions])
-  const openCommit = (sha: string) => (local ? onShowInHistory(local.id, sha) : window.open(`https://github.com/${target.repo}/commit/${sha}`, '_blank', 'noopener,noreferrer'))
+  const openCommit = (sha: string) => (local ? onShowInHistory(local.id, sha) : window.open(commitUrl(target.repo, sha), '_blank', 'noopener,noreferrer'))
   const convo: ConversationActions & { commentNow: (t: DraftThread) => Promise<boolean> } = {
     editDescription: (body) => (detail ? actions.edit(detail.title, body, draft.id) : Promise.resolve(false)),
     editComment: (id, body) => mutate('Edit comment', { kind: 'edit', id, body }),

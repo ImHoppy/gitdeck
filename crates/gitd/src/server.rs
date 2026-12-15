@@ -102,8 +102,8 @@ pub async fn run(args: cli::Args) -> anyhow::Result<()> {
         live: Mutex::default(),
         bindings: Default::default(),
         lifecycle: Lifecycle::new(Duration::from_secs(args.grace), args.keep),
-        commands,
-        github: Arc::new(crate::github::Github::new(github_prs, events.clone())),
+        commands: commands.clone(),
+        github: Arc::new(crate::github::Github::new(github_prs, events.clone(), commands.clone())),
         updater: crate::updater::Updater::new(events.clone()),
     });
     crate::updater::spawn(app.clone());

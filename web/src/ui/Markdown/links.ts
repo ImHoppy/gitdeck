@@ -8,9 +8,11 @@ export type RefPreview = {
   draft: boolean
 }
 
+import { fileUrl, forgeHost, hostedRef } from '../../lib/forge'
+
 /** How markdown links reach the app: the renderer itself never fetches or navigates. */
 export type MarkdownLinks = {
-  /** `owner/repo` the text belongs to: `#12` and relative links resolve against it. */
+  /** The repo's slug the text belongs to: `#12` and relative links resolve against it. */
   repo: string | null
   /** The branch or commit relative file links point at. */
   head?: string
@@ -31,17 +33,14 @@ export function resolveHref(url: string, links: Pick<MarkdownLinks, 'repo' | 'he
   if (/^[a-z][a-z\d+.-]*:/i.test(u) || u.startsWith('//')) return null
   if (u.startsWith('./') && raw) return u
   if (!links.repo) return null
-  const path = u.replace(/^\.?\//, '')
-  return `https://github.com/${links.repo}/${raw ? 'raw' : 'blob'}/${links.head ?? 'HEAD'}/${path}`
+  // Forgejo writes its attachments as paths on the host
+  const host = forgeHost(links.repo)
+  if (host && u.startsWith('/')) return `https://${host}${u}`
+  return fileUrl(links.repo, links.head ?? 'HEAD', u.replace(/^\.?\//, ''), raw)
 }
 
-const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(pull|issues)\/(\d+)\/?(?:[#?].*)?$/
-
-/** A link to a GitHub PR or issue opens in the PR view like a `#12` reference. */
-export function githubRef(url: string): { repo: string; number: number } | null {
-  const m = PR_URL.exec(url)
-  return m ? { repo: m[1], number: Number(m[3]) } : null
-}
+/** A link to a PR or issue on the text's host opens in the PR view like a `#12` reference. */
+export const prRef = (url: string, repo: string | null) => hostedRef(url, repo)
 
 /** `https://github.com/user-attachments/assets/<id>` alone on a line: a picture or a video. */
 export const isAttachment = (url: string) => /^https:\/\/github\.com\/user-attachments\/assets\/[\w-]+$/.test(url)

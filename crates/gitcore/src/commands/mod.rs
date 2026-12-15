@@ -8,6 +8,7 @@ pub mod config;
 pub mod conflicts;
 pub mod diff;
 pub mod discard;
+pub mod forgejo;
 pub mod gh;
 pub mod gitlinks;
 pub mod head;

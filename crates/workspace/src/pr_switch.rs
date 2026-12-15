@@ -59,7 +59,7 @@ async fn fork_remote<R: GitRunner>(runner: &R, path: &Path, slug: &str, url: &st
     let wanted = remote::GithubRepo::parse_slug(slug).ok_or("bad fork name")?;
     let out = runner.run_ok(path, remote::LIST_ARGS).await.map_err(|e| e.to_string())?;
     let remotes = remote::parse(&out);
-    if let Some(r) = remotes.iter().find(|r| remote::github_repo(&r.fetch_url).is_some_and(|g| g.is(&wanted))) {
+    if let Some(r) = remotes.iter().find(|r| remote::url_path_repo(&r.fetch_url).is_some_and(|g| g.is(&wanted))) {
         return Ok(r.name.clone());
     }
     let owner = wanted.owner.to_lowercase();

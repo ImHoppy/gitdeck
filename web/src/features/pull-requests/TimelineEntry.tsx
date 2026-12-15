@@ -1,3 +1,4 @@
+import { urlOnGithub } from '../../lib/forge'
 import { relativeTime } from '../../lib/relativeTime'
 import type { Comment, PrDetail, ReviewState, Timeline } from '../../protocol/github'
 import type { MarkdownLinks } from '../../ui/Markdown/links'
@@ -29,10 +30,10 @@ const EVENT_TEXT = { merged: 'merged', closed: 'closed this', reopened: 'reopene
 
 const ago = (at: string) => relativeTime(Date.parse(at) / 1000)
 
-function Line({ who, children, at }: { who: string; children: React.ReactNode; at: string }) {
+function Line({ who, children, at, github }: { who: string; children: React.ReactNode; at: string; github: boolean }) {
   return (
     <div className={styles.event}>
-      <Who login={who} size={16} />
+      <Who login={who} size={16} github={github} />
       <strong>{who}</strong>
       <span>{children}</span>
       <span className={styles.time}>{ago(at)}</span>
@@ -43,6 +44,7 @@ function Line({ who, children, at }: { who: string; children: React.ReactNode; a
 type Props = { entry: Entry; detail: PrDetail; timeline: Timeline | null; links: MarkdownLinks; actions: ConversationActions; threadCount: Map<string, number> }
 
 export function TimelineEntry({ entry, detail, timeline, links, actions, threadCount }: Props) {
+  const github = urlOnGithub(detail.url)
   const sha = (oid: string) => (
     <button className={styles.sha} onClick={() => actions.openCommit(oid)} title="Show in the history">{oid.slice(0, 7)}</button>
   )
@@ -84,21 +86,21 @@ export function TimelineEntry({ entry, detail, timeline, links, actions, threadC
       const [verb, tone] = REVIEW_VERB[item.state] ?? ['reviewed', 'muted']
       if (!item.body.trim()) {
         const n = threadCount.get(item.id) ?? 0
-        return <Line who={item.author} at={item.createdAt}><span className={styles[tone]}>{verb}</span>{n ? ` · ${n} comment${n === 1 ? '' : 's'}` : ''}</Line>
+        return <Line github={github} who={item.author} at={item.createdAt}><span className={styles[tone]}>{verb}</span>{n ? ` · ${n} comment${n === 1 ? '' : 's'}` : ''}</Line>
       }
       return <CommentCard comment={item} links={links} badge={<span className={styles[tone]}>{verb}</span>} onEdit={(b) => actions.editComment(item.id, b)} />
     }
     case 'commit':
-      return <Line who={item.author || '?'} at={item.at}>added {sha(item.oid)} {item.headline}</Line>
+      return <Line github={github} who={item.author || '?'} at={item.at}>added {sha(item.oid)} {item.headline}</Line>
     case 'forcePushed':
       return (
-        <Line who={item.actor} at={item.at}>
+        <Line github={github} who={item.actor} at={item.at}>
           force-pushed {item.before ? sha(item.before) : '?'} → {item.after ? sha(item.after) : '?'}
         </Line>
       )
     case 'event':
       return (
-        <Line who={item.actor} at={item.at}>
+        <Line github={github} who={item.actor} at={item.at}>
           <span className={item.event === 'merged' ? styles.merged : undefined}>{EVENT_TEXT[item.event]}</span>
           {item.commit ? <> commit {sha(item.commit)}</> : null}
         </Line>

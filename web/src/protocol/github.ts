@@ -6,7 +6,10 @@ export type GhAvailability =
   | { kind: 'missing' }
   | { kind: 'failed'; message: string }
 
-export type PrStatus = { enabled: boolean; gh: GhAvailability | null }
+/** A Forgejo host the host's `fj` is logged in to. */
+export type ForgejoAvailability = { kind: 'ready'; host: string; login: string } | { kind: 'failed'; host: string; message: string }
+
+export type PrStatus = { enabled: boolean; gh: GhAvailability | null; forgejo: ForgejoAvailability[] }
 
 export type GithubRepoLink = { id: number; remote: string; repo: string }
 

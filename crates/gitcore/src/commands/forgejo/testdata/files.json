@@ -1,0 +1,12 @@
+[
+ {
+  "filename": "src/components/common/recorder/micStream.ts",
+  "status": "changed",
+  "additions": 31,
+  "deletions": 3,
+  "changes": 34,
+  "html_url": "https://git.example.org/Org/ui/src/commit/6aff87aca30f11a4d539b5bd71fdaf14825757d0/src/components/common/recorder/micStream.ts",
+  "contents_url": "https://git.example.org/api/v1/repos/Org/ui/contents/src/components/common/recorder/micStream.ts?ref=6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+  "raw_url": "https://git.example.org/Org/ui/raw/commit/6aff87aca30f11a4d539b5bd71fdaf14825757d0/src/components/common/recorder/micStream.ts"
+ }
+]

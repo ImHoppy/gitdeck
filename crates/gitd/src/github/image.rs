@@ -1,5 +1,6 @@
-//! Pictures in PR bodies and comments, fetched by gitd so the page never calls GitHub. Only
-//! GitHub's image hosts are accepted, so the proxy can't be pointed at anything else.
+//! Pictures in PR bodies and comments, fetched by gitd so the page never calls the host. Only
+//! GitHub's image hosts and the attachments and files of the Forgejo hosts fj is logged in to are
+//! accepted, so the proxy can't be pointed at anything else.
 
 use std::{
     path::{Path, PathBuf},
@@ -36,6 +37,15 @@ pub fn allowed(url: &str) -> bool {
         }
         h => h.ends_with(".githubusercontent.com"),
     }
+}
+
+/// The Forgejo host among `hosts` serving `url`, when it is an attachment (`attachments/…`,
+/// `<o>/<r>/attachments/…`) or a repo file (`<o>/<r>/raw/…`).
+pub fn forgejo_host(url: &str, hosts: &[String]) -> Option<String> {
+    let (host, path) = parts(url)?;
+    let segments: Vec<&str> = path.split('/').collect();
+    let picture = segments.first() == Some(&"attachments") || matches!(segments.get(2), Some(&"attachments") | Some(&"raw"));
+    (picture && hosts.iter().any(|h| *h == host)).then_some(host)
 }
 
 /// Private repos' attachments need the login; it goes only to GitHub itself, never to camo or a
@@ -107,6 +117,12 @@ mod tests {
     #[test]
     fn the_token_goes_to_github_only() {
         assert!(wants_token("https://github.com/user-attachments/assets/x"));
+        let hosts = ["git.example.org".to_string()];
+        assert_eq!(forgejo_host("https://git.example.org/attachments/0d2e-11", &hosts).as_deref(), Some("git.example.org"));
+        assert!(forgejo_host("https://git.example.org/o/r/raw/branch/main/a.png", &hosts).is_some());
+        assert!(forgejo_host("https://git.example.org/o/r/pulls/3", &hosts).is_none());
+        assert!(forgejo_host("https://other.org/attachments/x", &hosts).is_none());
+        assert!(forgejo_host("https://user@git.example.org/attachments/x", &hosts).is_none());
         assert!(!wants_token("https://camo.githubusercontent.com/x"));
     }
 

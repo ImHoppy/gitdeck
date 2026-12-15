@@ -98,7 +98,7 @@ mod tests {
     use super::*;
 
     fn repo() -> GithubRepo {
-        GithubRepo { owner: "a".into(), name: "b".into() }
+        GithubRepo { owner: "a".into(), name: "b".into(), host: None }
     }
 
     #[test]

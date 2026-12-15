@@ -16,7 +16,7 @@ mod tests {
 
     #[test]
     fn body_from_stdin_and_pictures() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         assert_eq!(args(&repo, 3, &[]), ["pr", "comment", "3", "-R", "a/b", "--body-file", "-"]);
         assert_eq!(args(&repo, 3, &["x.png".into()])[7..], ["--attach", "x.png"]);
     }

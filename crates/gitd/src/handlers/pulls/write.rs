@@ -30,6 +30,14 @@ pub fn outcome(result: Result<GitOutput, RunError>) -> SyncOutcome {
     }
 }
 
+/// A Forgejo API write as the job outcome.
+pub fn api(result: anyhow::Result<()>) -> SyncOutcome {
+    match result {
+        Ok(()) => SyncOutcome::Done,
+        Err(e) => SyncOutcome::Failed { message: e.to_string() },
+    }
+}
+
 pub async fn gh(app: &AppState, cwd: &std::path::Path, args: Vec<String>, input: Option<Vec<u8>>) -> SyncOutcome {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     outcome(app.runner.gh(cwd, &args, input).await)
@@ -66,8 +74,14 @@ pub struct CommentParams {
 pub async fn comment(app: &AppState, p: CommentParams) -> anyhow::Result<Value> {
     let r = resolve(app, &p.target).await?;
     let (dir, files) = attachments(p.draft.as_deref(), &p.body)?;
-    let cwd = dir.unwrap_or_else(|| r.cwd.clone());
-    let job = gh(app, &cwd, pr_comment::args(&r.repo, p.number, &files), Some(p.body.into_bytes()));
+    let cwd = dir.clone().unwrap_or_else(|| r.cwd.clone());
+    let job = async {
+        if r.repo.host.is_some() {
+            api(app.github.forgejo.comment(&r.repo, p.number, &p.body, dir.as_deref(), &files).await)
+        } else {
+            gh(app, &cwd, pr_comment::args(&r.repo, p.number, &files), Some(p.body.clone().into_bytes())).await
+        }
+    };
     let out = hub(app).await?.gh_write(r.id, format!("Comment on #{}", p.number), job).await;
     finish(app, &r, &out, p.draft.as_deref()).await;
     Ok(serde_json::to_value(out)?)
@@ -88,8 +102,14 @@ pub struct EditParams {
 pub async fn edit(app: &AppState, p: EditParams) -> anyhow::Result<Value> {
     let r = resolve(app, &p.target).await?;
     let (dir, files) = attachments(p.draft.as_deref(), &p.body)?;
-    let cwd = dir.unwrap_or_else(|| r.cwd.clone());
-    let job = gh(app, &cwd, pr_edit::args(&r.repo, p.number, &p.title, &files), Some(p.body.into_bytes()));
+    let cwd = dir.clone().unwrap_or_else(|| r.cwd.clone());
+    let job = async {
+        if r.repo.host.is_some() {
+            api(app.github.forgejo.edit(&r.repo, p.number, &p.title, &p.body, dir.as_deref(), &files).await)
+        } else {
+            gh(app, &cwd, pr_edit::args(&r.repo, p.number, &p.title, &files), Some(p.body.clone().into_bytes())).await
+        }
+    };
     let out = hub(app).await?.gh_write(r.id, format!("Edit #{}", p.number), job).await;
     finish(app, &r, &out, p.draft.as_deref()).await;
     Ok(serde_json::to_value(out)?)
@@ -116,6 +136,9 @@ pub async fn mutate(app: &AppState, p: MutateParams) -> anyhow::Result<Value> {
         Mutation::Review { .. } => "Review",
     };
     let job = async {
+        if r.repo.host.is_some() {
+            return api(app.github.forgejo.mutate(&r.repo, p.number, &p.mutation).await);
+        }
         let result = app.runner.gh(&r.cwd, graphql::ARGS, Some(p.mutation.request())).await;
         match result {
             // a refused write is a 200 with `errors`, and gh exits 1 printing them
@@ -143,7 +166,13 @@ pub struct StateParams {
 
 pub async fn state(app: &AppState, p: StateParams) -> anyhow::Result<Value> {
     let r = resolve(app, &p.target).await?;
-    let job = gh(app, &r.cwd, pr_state::args(&r.repo, p.number, p.change), None);
+    let job = async {
+        if r.repo.host.is_some() {
+            api(app.github.forgejo.state(&r.repo, p.number, p.change).await)
+        } else {
+            gh(app, &r.cwd, pr_state::args(&r.repo, p.number, p.change), None).await
+        }
+    };
     let out = hub(app).await?.gh_write(r.id, format!("{:?} #{}", p.change, p.number), job).await;
     finish(app, &r, &out, None).await;
     Ok(serde_json::to_value(out)?)
@@ -157,7 +186,7 @@ pub struct MergeParams {
     number: u64,
     method: MergeMethod,
     head_sha: String,
-    /// The PR's branch, deleted on GitHub (same repo only) and here after the merge.
+    /// The PR's branch, deleted on the host (same repo only) and here after the merge.
     #[serde(default)]
     delete_branch: Option<String>,
     /// The local branch checked out for the PR, if any.
@@ -178,6 +207,11 @@ pub async fn merge(app: &AppState, p: MergeParams) -> anyhow::Result<Value> {
     let r = resolve(app, &p.target).await?;
     let hub = hub(app).await?;
     let job = async {
+        if r.repo.host.is_some() {
+            let message = p.message.as_ref().filter(|_| p.method == MergeMethod::Squash).map(|m| (m.subject.as_str(), m.body.as_str()));
+            let merged = app.github.forgejo.merge(&r.repo, p.number, p.method, &p.head_sha, message, p.delete_branch.is_some()).await;
+            return api(merged);
+        }
         let merged = match (&p.method, &p.message) {
             (MergeMethod::Squash, Some(m)) => {
                 gh(app, &r.cwd, pr_merge::squash_args(&r.repo, p.number, &p.head_sha, &m.subject), Some(m.body.clone().into_bytes())).await

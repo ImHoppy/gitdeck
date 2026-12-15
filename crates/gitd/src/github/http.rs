@@ -17,10 +17,15 @@ pub async fn image(State(app): State<Shared>, headers: HeaderMap, Query(q): Quer
     if !authorized(&app, &headers) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let Some(url) = q.get("url").filter(|u| app.github.enabled() && image::allowed(u)) else {
+    let Some(url) = q.get("url").filter(|_| app.github.enabled()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let token = if image::wants_token(url) { login_token(&app).await } else { None };
+    let token = match image::forgejo_host(url, &app.github.forgejo.hosts().await) {
+        Some(host) => crate::forgejo::client::token(&host).await,
+        None if !image::allowed(url) => return StatusCode::NOT_FOUND.into_response(),
+        None if image::wants_token(url) => login_token(&app).await,
+        None => None,
+    };
     match image::get(&image::cache_dir(), url, token).await {
         Some(bytes) => (
             [

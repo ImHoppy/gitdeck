@@ -43,7 +43,7 @@ mod tests {
 
     #[test]
     fn rebase_or_squash_only_and_pinned_to_the_head() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         assert_eq!(
             args(&repo, 7, MergeMethod::Squash, "abc"),
             ["pr", "merge", "7", "-R", "a/b", "--squash", "--match-head-commit", "abc"]

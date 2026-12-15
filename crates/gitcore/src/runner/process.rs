@@ -33,6 +33,9 @@ pub type OutputSink = Arc<dyn Fn(&[u8]) + Send + Sync>;
 
 const LOG_TAIL: usize = 200;
 
+/// Checkout, autostash pop and hooks after a transfer can stay silent for minutes on a big repo.
+const STREAM_IDLE: Duration = Duration::from_secs(10 * 60);
+
 tokio::task_local! {
     static INTERACTIVE: ();
     static STREAM: OutputSink;
@@ -204,7 +207,7 @@ impl ProcessRunner {
         let (mut ob, mut eb) = (vec![0u8; 8192], vec![0u8; 8192]);
         let (mut out_open, mut err_open) = (true, true);
         while out_open || err_open {
-            let read = tokio::time::timeout(self.timeout, async {
+            let read = tokio::time::timeout(self.timeout.max(STREAM_IDLE), async {
                 tokio::select! {
                     n = so.read(&mut ob), if out_open => (true, n),
                     n = se.read(&mut eb), if err_open => (false, n),
@@ -226,7 +229,7 @@ impl ProcessRunner {
                 (_, Err(e)) => return Err(e.into()),
             }
         }
-        let status = tokio::time::timeout(self.timeout, child.wait()).await.map_err(|_| RunError::Timeout)??;
+        let status = tokio::time::timeout(self.timeout.max(STREAM_IDLE), child.wait()).await.map_err(|_| RunError::Timeout)??;
         Ok(GitOutput { stdout, stderr, code: status.code().unwrap_or(-1) })
     }
 }

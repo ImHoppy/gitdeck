@@ -14,6 +14,7 @@ mod desktop_entry;
 mod events;
 mod explorer;
 mod file_manager;
+mod forgejo;
 mod github;
 mod handlers;
 mod histories;

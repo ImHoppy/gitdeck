@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { issueUrl, qualify } from '../../lib/forge'
 import { useMarkdownCtx } from './context'
 import type { RefPreview } from './links'
 import styles from './Markdown.module.css'
@@ -12,8 +13,8 @@ export function RefLink({ repo, number, text }: { repo: string | null; number: n
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // a card that arrives after the pointer left stays closed
   const hovering = useRef(false)
-  const slug = repo ?? ctx.repo
-  const href = slug ? `https://github.com/${slug}/issues/${number}` : undefined
+  const slug = repo ? qualify(repo, ctx.repo) : ctx.repo
+  const href = slug ? issueUrl(slug, number) : undefined
 
   const enter = () => {
     if (!ctx.preview) return

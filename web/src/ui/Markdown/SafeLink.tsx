@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import type { MarkdownContext } from './context'
-import { githubRef, resolveHref } from './links'
+import { prRef, resolveHref } from './links'
 
-/** Only http(s), mailto and in-page links are followed; a GitHub PR link opens in the PR view. */
+/** Only http(s), mailto and in-page links are followed; a PR link of the host opens in the PR view. */
 export function SafeLink({ href, children, ctx }: { href: string; children: ReactNode; ctx: MarkdownContext }) {
   const url = resolveHref(href, ctx)
   if (!url) return <>{children}</>
-  const ref = githubRef(url)
+  const ref = prRef(url, ctx.repo)
   if (ref && ctx.onRef) {
     const open = ctx.onRef
     return (

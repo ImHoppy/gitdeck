@@ -17,7 +17,7 @@ mod tests {
 
     #[test]
     fn edits_title_and_body() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         assert_eq!(args(&repo, 3, "New", &[]), ["pr", "edit", "3", "-R", "a/b", "--title", "New", "--body-file", "-"]);
     }
 }

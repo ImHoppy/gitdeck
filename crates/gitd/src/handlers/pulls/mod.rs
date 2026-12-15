@@ -20,8 +20,9 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use workspace::RepoId;
 
-/// Which repo a call is about: a workspace repo (its GitHub remote), or `owner/name` for a PR
-/// outside the workspace, or both when a workspace repo's other remote is meant.
+/// Which repo a call is about: a workspace repo (its hosted remote), or its slug (`owner/name`,
+/// `host/owner/name` on Forgejo) for a PR outside the workspace, or both when a workspace repo's
+/// other remote is meant.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -39,8 +40,15 @@ pub struct Resolved {
     pub remote: Option<String>,
 }
 
+/// The target, once its host has a working login.
 pub async fn resolve(app: &AppState, t: &Target) -> anyhow::Result<Resolved> {
-    app.github.ready(&app.runner).await?;
+    app.github.ensure_enabled()?;
+    let r = locate(app, t).await?;
+    app.github.ready_for(&app.runner, &r.repo).await?;
+    Ok(r)
+}
+
+async fn locate(app: &AppState, t: &Target) -> anyhow::Result<Resolved> {
     let explicit = t.repo.as_deref().map(|s| GithubRepo::parse_slug(s).with_context(|| format!("not a GitHub repo: {s}"))).transpose()?;
     let Some(id) = t.id else {
         let repo = explicit.context("no repo given")?;
@@ -53,7 +61,7 @@ pub async fn resolve(app: &AppState, t: &Target) -> anyhow::Result<Resolved> {
         (Some(repo), Some((remote, own))) if own.is(&repo) => Ok(Resolved { id: Some(id), cwd: path, repo, remote: Some(remote) }),
         (Some(repo), _) => Ok(Resolved { id: None, cwd: std::env::temp_dir(), repo, remote: None }),
         (None, Some((remote, repo))) => Ok(Resolved { id: Some(id), cwd: path, repo, remote: Some(remote) }),
-        (None, None) => anyhow::bail!("this repo has no remote on GitHub"),
+        (None, None) => anyhow::bail!("this repo has no remote on GitHub or on a Forgejo host fj is logged in to"),
     }
 }
 
@@ -64,11 +72,14 @@ pub struct StatusParams {
 }
 
 pub async fn status(app: &AppState, p: StatusParams) -> anyhow::Result<Value> {
-    let gh = if app.github.enabled() { Some(app.github.availability(&app.runner, p.recheck).await) } else { None };
-    Ok(json!({ "enabled": app.github.enabled(), "gh": gh }))
+    if !app.github.enabled() {
+        return Ok(json!({ "enabled": false, "gh": null, "forgejo": [] }));
+    }
+    let (gh, forgejo) = tokio::join!(app.github.availability(&app.runner, p.recheck), app.github.forgejo.all(p.recheck));
+    Ok(json!({ "enabled": true, "gh": gh, "forgejo": forgejo }))
 }
 
-/// The workspace repos with a GitHub remote, for the repo selector.
+/// The workspace repos with a GitHub or Forgejo remote, for the repo selector.
 pub async fn repos(app: &AppState, p: StatusParams) -> anyhow::Result<Value> {
     if !app.github.enabled() {
         return Ok(json!([]));
@@ -112,7 +123,8 @@ pub struct FindParams {
 
 /// The workspace clones of `owner/name`, by any remote (origin first), submodules included.
 pub async fn find_repo(app: &AppState, p: FindParams) -> anyhow::Result<Value> {
-    let wanted = GithubRepo::parse_slug(&p.repo).context("not a GitHub repo")?;
+    let wanted = GithubRepo::parse_slug(&p.repo).context("not a hosted repo")?;
+    let hosts = app.github.forgejo.hosts().await;
     let hub = hub(app).await?;
     let entries: Vec<_> = hub.active().cloned().collect();
     let remotes = join_all(entries.iter().map(|e| async {
@@ -122,7 +134,7 @@ pub async fn find_repo(app: &AppState, p: FindParams) -> anyhow::Result<Value> {
     .await;
     let mut found: Vec<Value> = Vec::new();
     for (e, remotes) in entries.iter().zip(remotes) {
-        let matching = remotes.iter().filter(|r| remote::github_repo(&r.fetch_url).is_some_and(|g| g.is(&wanted)));
+        let matching = remotes.iter().filter(|r| remote::hosted_repo(&r.fetch_url, &hosts).is_some_and(|g| g.is(&wanted)));
         let mut names: Vec<&str> = matching.map(|r| r.name.as_str()).collect();
         names.sort_by_key(|n| *n != "origin");
         if let Some(first) = names.first() {

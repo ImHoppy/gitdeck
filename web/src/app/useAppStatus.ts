@@ -65,8 +65,12 @@ export function useAppStatus({ server, onSettings, prs, onPulls }: Deps) {
       : null,
   )
   const gh = prs?.status?.enabled ? prs.status.gh : null
+  const forgejo = prs?.status?.enabled ? (prs.status.forgejo ?? []) : []
+  const fjReady = forgejo.filter((f) => f.kind === 'ready')
+  const fjFailed = forgejo.filter((f) => f.kind === 'failed')
   useStatusItem(
-    gh
+    // a Forgejo login stands in for a missing gh
+    gh && (gh.kind === 'ready' || forgejo.length === 0)
       ? {
           id: 'github',
           side: 'right',
@@ -75,6 +79,23 @@ export function useAppStatus({ server, onSettings, prs, onPulls }: Deps) {
           text: gh.kind === 'ready' ? gh.login : gh.kind === 'missing' ? 'no gh' : gh.kind === 'loggedOut' ? 'gh logged out' : 'gh error',
           title: gh.kind === 'ready' ? `GitHub through gh, as ${gh.login} (click: pull requests)` : 'GitHub is unavailable: run `gh auth login` on the host (click: details)',
           tone: gh.kind === 'ready' ? 'normal' : 'warn',
+          onClick: onPulls,
+        }
+      : null,
+  )
+  useStatusItem(
+    forgejo.length
+      ? {
+          id: 'forgejo',
+          side: 'right',
+          order: 11,
+          icon: 'pr',
+          text: fjFailed.length ? 'fj error' : fjReady.map((f) => f.login).join(', '),
+          title: [
+            ...fjReady.map((f) => `${f.host} through fj, as ${f.login}`),
+            ...fjFailed.map((f) => `${f.host} is unavailable: ${f.message}. Run \`fj -H ${f.host} auth login\` on the host`),
+          ].join('\n') + ' (click: pull requests)',
+          tone: fjFailed.length ? 'warn' : 'normal',
           onClick: onPulls,
         }
       : null,

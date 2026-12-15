@@ -117,6 +117,9 @@ impl Github {
     }
 
     async fn page(&self, runner: &ProcessRunner, cwd: &Path, repo: &GithubRepo, query: &Query, first: u32, cursor: Option<&str>) -> anyhow::Result<pr_list::Page> {
+        if repo.host.is_some() {
+            return self.forgejo.page(repo, query, cursor).await;
+        }
         let body = pr_list::request(repo, query, first, cursor);
         let out = match runner.gh(cwd, pr_list::ARGS, Some(body.clone())).await {
             Ok(out) if !out.ok() && gateway_timeout(&String::from_utf8_lossy(&out.stderr)) => {

@@ -1,0 +1,43 @@
+[
+ {
+  "url": "https://git.example.org/api/v1/repos/Org/ui/git/commits/6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+  "sha": "6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+  "created": "2026-12-13T03:37:43+01:00",
+  "html_url": "https://git.example.org/Org/ui/commit/6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+  "commit": {
+   "url": "https://git.example.org/api/v1/repos/Org/ui/git/commits/6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+   "author": {
+    "name": "Alice",
+    "email": "someone@example.org",
+    "date": "2026-12-13T03:27:46+01:00"
+   },
+   "committer": {
+    "name": "Alice",
+    "email": "someone@example.org",
+    "date": "2026-12-13T03:37:43+01:00"
+   },
+   "message": "transcription: record from the configured input device\n\nbody\n",
+   "tree": {
+    "url": "https://git.example.org/api/v1/repos/Org/ui/git/trees/6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+    "sha": "6aff87aca30f11a4d539b5bd71fdaf14825757d0",
+    "created": "2026-12-13T03:37:43+01:00"
+   },
+   "verification": null
+  },
+  "author": null,
+  "committer": null,
+  "parents": [
+   {
+    "url": "https://git.example.org/api/v1/repos/Org/ui/git/commits/386a55da4b31978eee089476227a44d7d5ae8fd9",
+    "sha": "386a55da4b31978eee089476227a44d7d5ae8fd9",
+    "created": "0001-01-01T00:00:00Z"
+   }
+  ],
+  "files": null,
+  "stats": {
+   "total": 34,
+   "additions": 31,
+   "deletions": 3
+  }
+ }
+]

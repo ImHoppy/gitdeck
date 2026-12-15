@@ -1,0 +1,17 @@
+{
+ "id": 134,
+ "name": "ui",
+ "full_name": "Org/ui",
+ "default_branch": "main",
+ "allow_rebase": true,
+ "allow_squash_merge": true,
+ "allow_merge_commits": true,
+ "allow_rebase_update": true,
+ "default_delete_branch_after_merge": false,
+ "default_merge_style": "merge",
+ "permissions": {
+  "admin": false,
+  "push": true,
+  "pull": true
+ }
+}

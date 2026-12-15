@@ -1,3 +1,4 @@
+import { qualify } from '../../lib/forge'
 import { gitd } from '../../protocol/client'
 import type { RefCard } from '../../protocol/github'
 import type { MarkdownLinks, RefPreview } from '../../ui/Markdown/links'
@@ -32,8 +33,8 @@ export function prLinks(repo: string, head: string | undefined, handlers: RefHan
     repo,
     head,
     image: (url) => (url.startsWith('./') ? (draft ? draftUrl(draft, url.slice(2)) : null) : imageProxy(images?.[url] ?? url)),
-    onRef: (r, n) => handlers.onRef(r ?? repo, n),
-    onCommit: (r, sha) => handlers.onCommit(r ?? repo, sha),
-    preview: (r, n) => refCard(r ?? repo, n),
+    onRef: (r, n) => handlers.onRef(r ? qualify(r, repo) : repo, n),
+    onCommit: (r, sha) => handlers.onCommit(r ? qualify(r, repo) : repo, sha),
+    preview: (r, n) => refCard(r ? qualify(r, repo) : repo, n),
   }
 }

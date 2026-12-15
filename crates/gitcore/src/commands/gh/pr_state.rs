@@ -34,7 +34,7 @@ mod tests {
 
     #[test]
     fn each_change() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         assert_eq!(args(&repo, 2, StateChange::Draft), ["pr", "ready", "2", "--undo", "-R", "a/b"]);
         assert_eq!(args(&repo, 2, StateChange::UpdateBranch), ["pr", "update-branch", "2", "--rebase", "-R", "a/b"]);
         assert_eq!(args(&repo, 2, StateChange::Close), ["pr", "close", "2", "-R", "a/b"]);

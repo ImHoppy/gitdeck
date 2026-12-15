@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn names_the_repo() {
-        let args = args(&GithubRepo { owner: "a".into(), name: "b".into() });
+        let args = args(&GithubRepo { owner: "a".into(), name: "b".into(), host: None });
         assert_eq!(args[..2], ["label", "list"]);
         assert_eq!(args[args.len() - 2..], ["-R", "a/b"]);
     }

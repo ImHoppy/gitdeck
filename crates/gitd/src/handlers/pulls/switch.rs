@@ -23,7 +23,7 @@ pub async fn switch(app: &AppState, p: SwitchParams) -> anyhow::Result<Value> {
     let mut req = p.request;
     if let Some(fork) = req.pr.head_repo.as_deref().and_then(GithubRepo::parse_slug).filter(|_| req.pr.is_cross_repository) {
         let url = app.runner.run_ok(&path, &["remote", "get-url", &req.remote]).await.unwrap_or_default();
-        req.fork_url = Some(remote::github_url(&fork, &String::from_utf8_lossy(&url)));
+        req.fork_url = Some(remote::sibling_url(&fork, &String::from_utf8_lossy(&url)));
     }
     let outcome = hub.queued(p.id, pr_switch::switch(&hub.runner, &path, &req)).await;
     if let SwitchOutcome::Switched { previous: Some(previous), stash, .. } = &outcome {

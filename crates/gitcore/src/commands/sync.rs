@@ -8,6 +8,7 @@ pub const PULL_ARGS: &[&str] = &[
     "pull",
     "--rebase",
     "--autostash",
+    "--no-stat",
     "--progress",
     "--no-recurse-submodules",
 ];

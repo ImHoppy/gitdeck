@@ -39,7 +39,7 @@ mod tests {
 
     #[test]
     fn builds_args_and_reads_the_url() {
-        let repo = GithubRepo { owner: "a".into(), name: "b".into() };
+        let repo = GithubRepo { owner: "a".into(), name: "b".into(), host: None };
         let pr = NewPr { title: "Fix".into(), body: String::new(), base: "main".into(), head: "feat".into(), draft: true };
         let a = args(&repo, &pr, &["./shot.png#Before".into()]);
         assert_eq!(

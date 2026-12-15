@@ -1,3 +1,4 @@
+import { urlOnGithub } from '../../lib/forge'
 import { relativeTime } from '../../lib/relativeTime'
 import type { PrDetail } from '../../protocol/github'
 import { VirtualList } from '../../ui/VirtualList/VirtualList'
@@ -18,7 +19,7 @@ export function CommitsTab({ detail, onOpen }: { detail: PrDetail; onOpen: ((sha
           const c = commits[i]
           return (
             <div className={`${styles.commitRow} ${onOpen ? styles.clickable : ''}`} onClick={() => onOpen?.(c.oid)} title={onOpen ? 'Show in the history' : c.oid}>
-              <Who login={c.author || '?'} size={16} />
+              <Who login={c.author || '?'} size={16} github={urlOnGithub(detail.url)} />
               <span className={styles.commitText}>{c.headline}</span>
               <span className={styles.muted}>{c.author}</span>
               <span className={styles.time}>{relativeTime(Date.parse(c.authoredDate) / 1000)}</span>

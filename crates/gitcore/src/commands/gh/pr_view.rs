@@ -155,7 +155,7 @@ pub fn parse(out: &[u8]) -> Result<PrDetail, serde_json::Error> {
     let r: Raw = serde_json::from_slice(out)?;
     let owner = r.head_repository_owner.map(|o| o.login);
     let head_repo = match (owner, r.head_repository) {
-        (Some(owner), Some(repo)) => Some(GithubRepo { owner, name: repo.name }),
+        (Some(owner), Some(repo)) => Some(GithubRepo { owner, name: repo.name, host: None }),
         _ => None,
     };
     Ok(PrDetail {

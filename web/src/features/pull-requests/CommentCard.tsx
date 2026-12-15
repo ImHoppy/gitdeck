@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { onGithub } from '../../lib/forge'
 import { relativeTime } from '../../lib/relativeTime'
 import type { Comment } from '../../protocol/github'
 import { IconButton } from '../../ui/IconButton/IconButton'
@@ -46,7 +47,7 @@ export function CommentCard({ comment: c, links, badge, empty, cacheKey, onEdit,
   return (
     <div className={`${styles.card} ${compact ? styles.compact : ''}`}>
       <div className={styles.cardHead}>
-        <Who login={c.author} size={compact ? 16 : 20} />
+        <Who login={c.author} size={compact ? 16 : 20} github={onGithub(links.repo)} />
         <strong>{c.author}</strong>
         {badge}
         <span className={styles.time} title={new Date(c.createdAt).toLocaleString()}>

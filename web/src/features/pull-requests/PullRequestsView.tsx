@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { commitUrl, issueUrl } from '../../lib/forge'
 import { useNarrow } from '../../lib/useNarrow'
 import { usePaneSize } from '../../lib/usePaneSize'
 import { useSessionState } from '../../lib/useSessionState'
@@ -75,13 +76,13 @@ export function PullRequestsView({ workspace, availability, place, push, replace
       onRef: async (repo, number) => {
         const card = await refCard(repo, number)
         if (card && !card.isPull) {
-          window.open(`https://github.com/${repo}/issues/${number}`, '_blank', 'noopener,noreferrer')
+          window.open(issueUrl(repo, number), '_blank', 'noopener,noreferrer')
           return
         }
         const next = { ...place, pr: number, prRepo: repo, tab: 'conversation' as const, create: null }
         const link = links.find((l) => same(l.repo, repo))
         if (link) return push(all ? next : { ...next, repo: pathOf(link.id) }, pathOf(link.id) ?? undefined)
-        // another remote of a workspace repo (a fork's upstream), else a PR read through gh -R only
+        // another remote of a workspace repo (a fork's upstream), else a PR read by its slug only
         const matches = await gitd.call<RepoMatch[]>('pr.findRepo', { repo }).catch(() => [] as RepoMatch[])
         const match = matches.find((m) => m.origin) ?? matches[0]
         push(next, match ? (pathOf(match.id) ?? undefined) : undefined)
@@ -89,7 +90,7 @@ export function PullRequestsView({ workspace, availability, place, push, replace
       onCommit: (repo, sha) => {
         const link = links.find((l) => same(l.repo, repo))
         if (link) onShowInHistory(link.id, sha)
-        else window.open(`https://github.com/${repo}/commit/${sha}`, '_blank', 'noopener,noreferrer')
+        else window.open(commitUrl(repo, sha), '_blank', 'noopener,noreferrer')
       },
     }),
     [place, links, all, push, pathOf, onShowInHistory],

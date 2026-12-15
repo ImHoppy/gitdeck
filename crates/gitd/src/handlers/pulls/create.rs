@@ -27,7 +27,7 @@ pub struct CreateParams {
 pub async fn create(app: &AppState, p: CreateParams) -> anyhow::Result<Value> {
     let r = resolve(app, &p.target).await?;
     let id = r.id.context("create the PR from a workspace repo")?;
-    let remote = r.remote.clone().context("no GitHub remote")?;
+    let remote = r.remote.clone().context("no hosted remote")?;
     let hub = hub(app).await?;
     let path = hub.entry(id)?.path.clone();
     let publish = Action::Publish { remote, branch: p.pr.head.clone() };
@@ -36,9 +36,18 @@ pub async fn create(app: &AppState, p: CreateParams) -> anyhow::Result<Value> {
         return Ok(json!({ "outcome": pushed, "number": null }));
     }
     let (dir, files) = write::attachments(p.draft.as_deref(), &p.pr.body)?;
-    let cwd = dir.unwrap_or_else(|| r.cwd.clone());
+    let cwd = dir.clone().unwrap_or_else(|| r.cwd.clone());
     let number = Mutex::new(None);
     let job = async {
+        if r.repo.host.is_some() {
+            return match app.github.forgejo.create(&r.repo, &p.pr, dir.as_deref(), &files).await {
+                Ok(n) => {
+                    *number.lock().unwrap_or_else(|e| e.into_inner()) = Some(n);
+                    SyncOutcome::Done
+                }
+                Err(e) => SyncOutcome::Failed { message: e.to_string() },
+            };
+        }
         let args = pr_create::args(&r.repo, &p.pr, &files);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let result = app.runner.gh(&cwd, &args, Some(p.pr.body.clone().into_bytes())).await;
