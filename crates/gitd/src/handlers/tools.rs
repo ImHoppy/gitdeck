@@ -240,6 +240,42 @@ pub async fn remove_worktree(app: &AppState, p: RemoveWorktreeParams) -> anyhow:
 }
 
 #[derive(Deserialize)]
+pub struct LockWorktreeParams {
+    id: RepoId,
+    path: String,
+    lock: bool,
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+/// A locked worktree is never pruned, moved or removed (e.g. one on a removable drive).
+pub async fn lock_worktree(app: &AppState, p: LockWorktreeParams) -> anyhow::Result<Value> {
+    let hub = hub(app).await?;
+    let args = if p.lock { worktree::lock_args(&p.path, p.reason.as_deref()) } else { worktree::unlock_args(&p.path) };
+    hub.write_git(p.id, args).await?;
+    Ok(Value::Null)
+}
+
+#[derive(Deserialize)]
+pub struct MoveWorktreeParams {
+    id: RepoId,
+    path: String,
+    to: String,
+}
+
+pub async fn move_worktree(app: &AppState, p: MoveWorktreeParams) -> anyhow::Result<Value> {
+    let hub = hub(app).await?;
+    hub.write_git(p.id, worktree::move_args(&p.path, &p.to)).await?;
+    Ok(Value::Null)
+}
+
+pub async fn prune_worktrees(app: &AppState, p: RepoParams) -> anyhow::Result<Value> {
+    let hub = hub(app).await?;
+    hub.write_git(p.id, worktree::PRUNE_ARGS.iter().map(|a| a.to_string()).collect()).await?;
+    Ok(Value::Null)
+}
+
+#[derive(Deserialize)]
 pub struct BisectParams {
     id: RepoId,
     /// None stops the bisect and returns to where it started.

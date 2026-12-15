@@ -19,6 +19,8 @@ pub struct WatchTarget {
     pub id: RepoId,
     pub worktree: PathBuf,
     pub gitdir: Option<PathBuf>,
+    /// A linked worktree's refs live in the main repo's gitdir, outside its own.
+    pub common_dir: Option<PathBuf>,
     /// Git-ignored paths under the worktree: tools writing there (caches, browser profiles) are not changes.
     pub ignored: Vec<PathBuf>,
 }
@@ -58,7 +60,7 @@ impl RepoWatcher {
                 return;
             }
             for path in &event.paths {
-                if let Some(id) = prefixes.repo_for(path) {
+                for id in prefixes.repos_for(path) {
                     let _ = raw_tx.send(id);
                 }
             }
@@ -119,7 +121,7 @@ async fn debounce(mut raw: mpsc::UnboundedReceiver<RepoId>, out: mpsc::Unbounded
 fn watch_roots(targets: &[WatchTarget]) -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = targets
         .iter()
-        .flat_map(|t| std::iter::once(t.worktree.clone()).chain(t.gitdir.clone()))
+        .flat_map(|t| std::iter::once(t.worktree.clone()).chain(t.gitdir.clone()).chain(t.common_dir.clone()))
         .collect();
     all.sort_by_key(|p| key(p));
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -133,6 +135,8 @@ fn watch_roots(targets: &[WatchTarget]) -> Vec<PathBuf> {
 
 struct Prefixes {
     repos: Vec<(String, RepoId)>,
+    /// Ref paths in a common dir shared with other worktrees: each repo listed here hears them too.
+    shared: Vec<(String, RepoId)>,
     ignored: IgnoreList,
 }
 
@@ -145,19 +149,30 @@ impl Prefixes {
             })
             .collect();
         v.sort_by_key(|(k, _)| std::cmp::Reverse(k.len()));
+        let shared = targets
+            .iter()
+            .filter_map(|t| Some((t.common_dir.as_ref().filter(|c| Some(*c) != t.gitdir.as_ref())?, t.id)))
+            .flat_map(|(c, id)| ["refs", "packed-refs"].map(|f| (key(&c.join(f)), id)))
+            .collect();
         let ignored = IgnoreList::default();
         for t in targets {
             ignored.add(&t.worktree, t.ignored.iter().cloned());
         }
-        Self { repos: v, ignored }
+        Self { repos: v, shared, ignored }
     }
 
-    fn repo_for(&self, path: &Path) -> Option<RepoId> {
+    fn repos_for(&self, path: &Path) -> Vec<RepoId> {
         let p = key(path);
         if is_noise(&p) || self.ignored.covers(&p) {
-            return None;
+            return Vec::new();
         }
-        self.repos.iter().find(|(k, _)| is_under(&p, k)).map(|(_, id)| *id)
+        let mut ids: Vec<RepoId> = self.repos.iter().find(|(k, _)| is_under(&p, k)).map(|(_, id)| *id).into_iter().collect();
+        for (k, id) in &self.shared {
+            if is_under(&p, k) && !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        ids
     }
 }
 
@@ -178,20 +193,33 @@ mod tests {
     use super::*;
 
     fn target(id: RepoId, wt: &str, gd: &str) -> WatchTarget {
-        WatchTarget { id, worktree: wt.into(), gitdir: Some(gd.into()), ignored: vec!["tmp".into()] }
+        WatchTarget { id, worktree: wt.into(), gitdir: Some(gd.into()), common_dir: Some(gd.into()), ignored: vec!["tmp".into()] }
     }
 
     #[test]
     fn maps_paths_to_deepest_repo() {
         let t = vec![target(0, "/r", "/r/.git"), target(1, "/r/sub", "/r/.git/modules/sub")];
         let p = Prefixes::new(&t);
-        assert_eq!(p.repo_for(Path::new("/r/a.txt")), Some(0));
-        assert_eq!(p.repo_for(Path::new("/r/sub/b.txt")), Some(1));
-        assert_eq!(p.repo_for(Path::new("/r/.git/modules/sub/HEAD")), Some(1));
-        assert_eq!(p.repo_for(Path::new("/r/.git/index.lock")), None);
-        assert_eq!(p.repo_for(Path::new("/r/.git/objects/ab/cd")), None);
-        assert_eq!(p.repo_for(Path::new("/r/tmp/cache/x")), None);
-        assert_eq!(p.repo_for(Path::new("/r/tmpfile")), Some(0));
+        assert_eq!(p.repos_for(Path::new("/r/a.txt")), [0]);
+        assert_eq!(p.repos_for(Path::new("/r/sub/b.txt")), [1]);
+        assert_eq!(p.repos_for(Path::new("/r/.git/modules/sub/HEAD")), [1]);
+        assert!(p.repos_for(Path::new("/r/.git/index.lock")).is_empty());
+        assert!(p.repos_for(Path::new("/r/.git/objects/ab/cd")).is_empty());
+        assert!(p.repos_for(Path::new("/r/tmp/cache/x")).is_empty());
+        assert_eq!(p.repos_for(Path::new("/r/tmpfile")), [0]);
         assert_eq!(watch_roots(&t), vec![PathBuf::from("/r")]);
+    }
+
+    #[test]
+    fn linked_worktree_hears_shared_refs() {
+        let mut linked = target(1, "/w", "/r/.git/worktrees/w");
+        linked.common_dir = Some("/r/.git".into());
+        let t = vec![target(0, "/r", "/r/.git"), linked];
+        let p = Prefixes::new(&t);
+        assert_eq!(p.repos_for(Path::new("/r/.git/refs/heads/main")), [0, 1]);
+        assert_eq!(p.repos_for(Path::new("/r/.git/packed-refs")), [0, 1]);
+        assert_eq!(p.repos_for(Path::new("/r/.git/worktrees/w/HEAD")), [1]);
+        assert_eq!(p.repos_for(Path::new("/r/.git/HEAD")), [0]);
+        assert_eq!(watch_roots(&t), vec![PathBuf::from("/r"), PathBuf::from("/w")]);
     }
 }

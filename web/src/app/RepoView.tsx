@@ -23,7 +23,8 @@ import {
   type ViewOptions,
 } from '../features/repo-actions'
 import { RemotesDialog } from '../features/remotes'
-import { WorktreesDialog } from '../features/worktrees'
+import { branchWorktreeMenu, useWorktrees, type WorktreeOpen, worktreeMenu, WorktreesDialog } from '../features/worktrees'
+import { samePath } from '../lib/paths'
 import { Toast } from '../ui/Toast/Toast'
 import { PULL_ACTIONS, PullButton, type PullAction } from '../features/sync'
 import { SplitButton } from '../ui/SplitButton/SplitButton'
@@ -76,11 +77,13 @@ type Props = {
   lead?: ReactNode
   /** Only when the PR view is available for this repo. */
   prs?: Prs | null
+  /** Shows the repo at that folder in this window (a worktree), adding a project for it when needed. */
+  onOpenFolder: (path: string) => void
 }
 
 const SHA = /^[0-9a-f]{7,64}$/
 
-export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs }: Props) {
+export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs, onOpenFolder }: Props) {
   const [filter, setFilter] = useState('')
   const filterBox = useRef<HTMLInputElement>(null)
   const [searchMode, setSearchMode] = useState<SearchMode>(() => loadSetting('searchMode', ['message', 'content'] as const, 'message'))
@@ -99,6 +102,7 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs }: P
   const tools = useRepoTools(repo.id)
   const [panel, setPanel] = useState<'remotes' | 'worktrees' | null>(null)
   const stashes = useStashes(repo.id)
+  const worktrees = useWorktrees(repo.id)
   const commands = useRepoCommands(repo.id)
   const dialogs = useDialogs()
   const [selection, setSelection] = useState<GridSelection | null>(null)
@@ -206,8 +210,24 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs }: P
     setMenu({ items: [...commitMenu(ctx, row.sha, branchesHere), 'separator', interactive, 'separator', ...commitToolsMenu(tools, row.sha, row.subject)], at })
   }
 
-  const onRefMenu = (target: RefTarget, at: { x: number; y: number }) =>
-    setMenu({ items: target.kind === 'ref' ? refMenu(ctx, target.ref) : stashMenu(ctx, target.stash), at })
+  const branchNames = refs.filter((r) => r.kind === 'branch').map((r) => r.name)
+  const openWorktree: WorktreeOpen = {
+    here: onOpenFolder,
+    window: (path) => window.open(`/?open=${encodeURIComponent(path)}`, `worktree-${path}`, 'popup,width=1400,height=900'),
+    reveal: (path) => void tools.reveal(path),
+  }
+  const onRefMenu = (target: RefTarget, at: { x: number; y: number }) => {
+    const items =
+      target.kind === 'worktree'
+        ? worktreeMenu(target.worktree, samePath(target.worktree.path, repo.path), ctx.cmd, worktrees, openWorktree)
+        : target.kind === 'stash'
+          ? stashMenu(ctx, target.stash)
+          : [
+              ...refMenu(ctx, target.ref),
+              ...(target.ref.kind === 'branch' ? branchWorktreeMenu(target.ref.name, target.ref.name === currentBranch, ctx.cmd, worktrees, branchNames, openWorktree) : []),
+            ]
+    setMenu({ items, at })
+  }
 
   const aheadBehind = (r: GitRef) => {
     if (r.kind !== 'branch' || r.name !== currentBranch) return ''
@@ -296,6 +316,8 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs }: P
             refs={refs}
             defaultBranch={history.info?.defaultBranch ?? null}
             stashes={stashes}
+            worktrees={worktrees.list ?? []}
+            repoPath={repo.path}
             currentBranch={currentBranch}
             aheadBehind={aheadBehind}
             onPick={(sha) => void pick(sha)}
@@ -393,14 +415,9 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs }: P
       )}
       {panel === 'remotes' && <RemotesDialog repoId={repo.id} cmd={ctx.cmd} onClose={() => setPanel(null)} />}
       {panel === 'worktrees' && (
-        <WorktreesDialog
-          repoId={repo.id}
-          cmd={ctx.cmd}
-          branches={refs.filter((r) => r.kind === 'branch').map((r) => r.name)}
-          onOpen={(path) => window.open(`/?open=${encodeURIComponent(path)}`, `worktree-${path}`, 'popup,width=1400,height=900')}
-          onClose={() => setPanel(null)}
-        />
+        <WorktreesDialog current={repo.path} cmd={ctx.cmd} worktrees={worktrees} branches={branchNames} open={openWorktree} onClose={() => setPanel(null)} />
       )}
+      {worktrees.error && panel !== 'worktrees' && <Toast tone="bad" title={worktrees.error} onDismiss={worktrees.clearError} />}
       {tools.result && <Toast tone={tools.result.ok ? 'ok' : 'bad'} title={tools.result.text} onDismiss={tools.clear} autoHide={tools.result.ok ? 6000 : undefined} />}
       {rebaseBase && <InteractiveRebaseDialog repoId={repo.id} base={rebaseBase} onClose={() => setRebaseBase(null)} />}
       {dialogs.element}

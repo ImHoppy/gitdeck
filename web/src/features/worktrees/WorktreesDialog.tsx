@@ -1,57 +1,40 @@
-import { useCallback, useEffect, useState } from 'react'
-import { pickFolder } from '../../lib/pickFolder'
-import { gitd } from '../../protocol/client'
+import { samePath } from '../../lib/paths'
 import { Button } from '../../ui/Button/Button'
 import { IconButton } from '../../ui/IconButton/IconButton'
 import { PanelDialog } from '../../ui/Panel/PanelDialog'
 import { Spinner } from '../../ui/Spinner/Spinner'
 import type { Commands } from '../repo-actions'
-
-type Worktree = { path: string; head: string; branch: string | null; main: boolean; locked: boolean; prunable: boolean }
+import type { WorktreeActions } from './useWorktrees'
+import { addWorktree, lockWorktree, removeWorktree, type WorktreeOpen, worktreeLabel } from './worktreeMenu'
 
 type Props = {
-  repoId: number
+  /** Path of the repo open in this window. */
+  current: string
   cmd: Commands
+  worktrees: WorktreeActions
   branches: string[]
-  /** Opens a worktree as a project of its own, in a new window. */
-  onOpen: (path: string) => void
+  open: WorktreeOpen
   onClose: () => void
 }
 
 /** `git worktree`: more checkouts of the same repository, each on its own branch. */
-export function WorktreesDialog({ repoId, cmd, branches, onOpen, onClose }: Props) {
-  const [list, setList] = useState<Worktree[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const reload = useCallback(() => {
-    gitd.call<Worktree[]>('worktree.list', { id: repoId }).then(setList, (e: Error) => setError(e.message))
-  }, [repoId])
-  useEffect(reload, [reload])
-
-  const call = async (method: string, params: object) => {
-    setError(null)
-    try {
-      await gitd.call(method, { id: repoId, ...params })
-    } catch (e) {
-      setError((e as Error).message)
-    }
-    reload()
-  }
-
-  const add = async () => {
-    const branch = await cmd.prompt('New worktree', `Branch to check out there (existing: ${branches.slice(0, 5).join(', ')}${branches.length > 5 ? '…' : ''}; a new name creates it)`)
-    if (!branch) return
-    const path = await cmd.prompt('New worktree', 'Folder for it (created)', '', (current) => pickFolder(current, 'Folder for the worktree'))
-    if (path) await call('worktree.add', { path, branch, newBranch: !branches.includes(branch) })
-  }
-
+export function WorktreesDialog({ current, cmd, worktrees: wt, branches, open, onClose }: Props) {
+  const { list, error } = wt
   return (
     <PanelDialog
       title="Worktrees"
       onClose={onClose}
       actions={
-        <Button title="Check out a branch in another folder" onClick={() => void add()}>
-          + Add
-        </Button>
+        <>
+          {list?.some((w) => w.prunable) && (
+            <Button title="Forget worktrees whose folder is gone (git worktree prune)" onClick={() => void wt.prune()}>
+              Prune
+            </Button>
+          )}
+          <Button title="Check out a branch in another folder" onClick={() => void addWorktree(cmd, wt, branches)}>
+            + Add
+          </Button>
+        </>
       }
     >
       {error && <p className="empty">{error}</p>}
@@ -60,35 +43,43 @@ export function WorktreesDialog({ repoId, cmd, branches, onOpen, onClose }: Prop
           <Spinner />
         </p>
       ) : (
-        list.map((w) => (
-          <div key={w.path} className="row">
-            <span className="grow">
-              <strong>{w.branch ?? `detached ${w.head.slice(0, 7)}`}</strong>
-              <span className="muted" title={w.path}>
-                {w.path}
-                {w.main ? ' · main worktree' : ''}
-                {w.locked ? ' · locked' : ''}
-                {w.prunable ? ' · folder missing' : ''}
+        list.map((w) => {
+          const here = samePath(w.path, current)
+          return (
+            <div key={w.path} className="row">
+              <span className="grow">
+                <strong>{worktreeLabel(w)}</strong>
+                <span className="muted" title={w.path}>
+                  {w.path}
+                  {w.main ? ' · main worktree' : ''}
+                  {here ? ' · open here' : ''}
+                  {w.locked ? ` · locked${w.lockReason ? ` (${w.lockReason})` : ''}` : ''}
+                  {w.prunable ? ' · folder missing' : ''}
+                </span>
               </span>
-            </span>
-            {!w.main && (
-              <>
-                <IconButton title="Open it in a new window" onClick={() => onOpen(w.path)}>
-                  Open
-                </IconButton>
-                <IconButton
-                  title="Delete the worktree folder (the branch stays)"
-                  onClick={async () => {
-                    if (!(await cmd.confirm('Remove worktree?', `${w.path} is deleted; its branch stays in the repository.`, 'Remove'))) return
-                    await call('worktree.remove', { path: w.path, force: w.prunable })
-                  }}
-                >
-                  Remove
-                </IconButton>
-              </>
-            )}
-          </div>
-        ))
+              {!w.prunable && (
+                <>
+                  <IconButton title="Open it in this window" disabled={here} onClick={() => open.here(w.path)}>
+                    Open
+                  </IconButton>
+                  <IconButton title="Open it in a new window" onClick={() => open.window(w.path)}>
+                    Window
+                  </IconButton>
+                </>
+              )}
+              {!w.main && (
+                <>
+                  <IconButton title={w.locked ? 'Allow pruning, moving and removing it again' : 'Keep it from being pruned, moved or removed'} onClick={() => void (w.locked ? wt.unlock(w) : lockWorktree(cmd, wt, w))}>
+                    {w.locked ? 'Unlock' : 'Lock'}
+                  </IconButton>
+                  <IconButton title="Delete the worktree folder (the branch stays)" disabled={w.locked || here} onClick={() => void removeWorktree(cmd, wt, w)}>
+                    Remove
+                  </IconButton>
+                </>
+              )}
+            </div>
+          )
+        })
       )}
     </PanelDialog>
   )

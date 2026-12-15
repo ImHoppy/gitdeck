@@ -129,6 +129,9 @@ export type RepoAction =
   | { kind: 'fetchRemote'; name: string }
   | { kind: 'pruneRemote'; name: string }
 
+/** One checkout of the repository (`git worktree list`); the first is the main one. */
+export type Worktree = { path: string; head: string; branch: string | null; main: boolean; locked: boolean; lockReason: string | null; prunable: boolean }
+
 export type Stash = { index: number; sha: string; time: number; message: string }
 
 export type CommandRecord = { program: 'git' | 'gh'; cwd: string; args: string[]; code: number; millis: number; at: number; output?: string }

@@ -47,6 +47,7 @@ pub async fn open(app: &AppState, p: OpenParams) -> anyhow::Result<Value> {
             id: s.entry.id,
             worktree: s.entry.path.clone(),
             gitdir: s.state.as_ref().map(|st| st.gitdir.clone()),
+            common_dir: s.state.as_ref().map(|st| st.common_dir.clone()),
             ignored: Vec::new(),
         })
         .collect();

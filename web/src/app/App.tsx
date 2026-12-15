@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { samePath } from '../lib/paths'
+import { gitd } from '../protocol/client'
 import {
   ConflictPanel,
   hasConflicts,
@@ -137,6 +139,16 @@ function Browse() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place.project])
   const openProject = async (name: string) => go({ project: name, repo: null })
+  // another worktree: in this project when it is one of its repos, else in the project holding it
+  const openFolder = async (path: string) => {
+    const inside = workspace?.repos.find((r) => samePath(r.path, path))
+    if (workspace && inside) return go({ project: workspace.name, repo: inside.path })
+    try {
+      go({ project: await gitd.call<string>('project.open', { path }), repo: path })
+    } catch (e) {
+      setOpenError((e as Error).message)
+    }
+  }
   const closeProject = () => go(NOWHERE)
   const shown = selectedId !== null && workspace?.repos.some((r) => r.id === selectedId)
   useEffect(() => {
@@ -396,6 +408,7 @@ function Browse() {
               busy: sync.busy.has(selected.id) || sync.bulk !== null,
               run: (kind) => void sync.sync(selected.id, kind),
             }}
+            onOpenFolder={(path) => void openFolder(path)}
           />
         ) : (
           <>
@@ -419,7 +432,6 @@ type Place = { project: string | null; repo: string | null }
 
 const NOWHERE: Place = { project: null, repo: null }
 
-const samePath = (a: string, b: string) => a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
 
 const THEMES: [Theme, string][] = [['auto', 'Follow the system'], ['light', 'Light'], ['dark', 'Dark']]
 
