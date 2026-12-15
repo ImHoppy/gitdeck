@@ -157,6 +157,11 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs, onO
   const [tab, setTab] = useSessionState<'commit' | 'diff' | 'files' | 'output'>('repoView.tab', 'commit')
   const commandLog = useCommandLog()
   const refsWidth = usePaneSize('refs', 150, 100, 500)
+  const [refsOpen, setRefsOpen] = useState(() => loadSetting('refsPanel', ['1', '0'] as const, '1') === '1')
+  const toggleRefs = () => {
+    setRefsOpen(!refsOpen)
+    saveSetting('refsPanel', refsOpen ? '0' : '1')
+  }
   const bottomHeight = usePaneSize('bottom', 300, 100, 2000)
   const [menu, setMenu] = useState<{ items: MenuItem[]; at: { x: number; y: number } } | null>(null)
 
@@ -243,6 +248,8 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs, onO
         repo={repo}
         busy={commands.busy}
         ancestry={ancestry}
+        refsOpen={refsOpen}
+        onToggleRefs={toggleRefs}
         onBack={onBack}
         lead={lead}
         onBranchMenu={(at) => setMenu({ items: [...branchMenu(ctx, refs, history.info?.head ?? null, history.info?.defaultBranch ?? null), ...createPr], at })}
@@ -311,22 +318,26 @@ export function RepoView({ repo, workspace, onBack, onPush, pull, lead, prs, onO
         </div>
       )}
       <div className={styles.repoBody}>
-        <div className={`${styles.refsPane} ${styles.wideOnly}`} style={{ width: refsWidth.size }}>
-          <RefsPanel
-            refs={refs}
-            defaultBranch={history.info?.defaultBranch ?? null}
-            stashes={stashes}
-            worktrees={worktrees.list ?? []}
-            repoPath={repo.path}
-            currentBranch={currentBranch}
-            aheadBehind={aheadBehind}
-            onPick={(sha) => void pick(sha)}
-            onContext={onRefMenu}
-          />
-        </div>
-        <span className={styles.wideOnly}>
-          <Resizer axis="x" onDrag={refsWidth.drag} onDone={refsWidth.save} />
-        </span>
+        {refsOpen && (
+          <>
+            <div className={`${styles.refsPane} ${styles.wideOnly}`} style={{ width: refsWidth.size }}>
+              <RefsPanel
+                refs={refs}
+                defaultBranch={history.info?.defaultBranch ?? null}
+                stashes={stashes}
+                worktrees={worktrees.list ?? []}
+                repoPath={repo.path}
+                currentBranch={currentBranch}
+                aheadBehind={aheadBehind}
+                onPick={(sha) => void pick(sha)}
+                onContext={onRefMenu}
+              />
+            </div>
+            <span className={styles.wideOnly}>
+              <Resizer axis="x" onDrag={refsWidth.drag} onDone={refsWidth.save} />
+            </span>
+          </>
+        )}
         <div className={styles.historyPane}>
           <div className={styles.gridPane}>
             <RevisionGrid

@@ -11,6 +11,8 @@ type Props = {
   repo: RepoSnapshot
   busy: boolean
   ancestry: boolean
+  refsOpen: boolean
+  onToggleRefs: () => void
   onBack?: () => void
   lead?: ReactNode
   onBranchMenu: (at: At) => void
@@ -26,7 +28,7 @@ type Props = {
   children: ReactNode
 }
 
-export function RepoToolbar({ repo, busy, ancestry, onBack, lead, onBranchMenu, sync, onMoreMenu, onCommit, onStash, onStats, onGitBash, onAncestry, children }: Props) {
+export function RepoToolbar({ repo, busy, ancestry, refsOpen, onToggleRefs, onBack, lead, onBranchMenu, sync, onMoreMenu, onCommit, onStash, onStats, onGitBash, onAncestry, children }: Props) {
   const head = repo.state?.head
   const status = repo.state?.status
   const changes = (status?.staged ?? 0) + (status?.unstaged ?? 0) + (status?.untracked ?? 0)
@@ -34,6 +36,11 @@ export function RepoToolbar({ repo, busy, ancestry, onBack, lead, onBranchMenu, 
 
   return (
     <div className={styles.toolbar}>
+      <span className={styles.wideOnly}>
+        <IconButton title={refsOpen ? 'Hide the branches panel' : 'Show the branches panel'} onClick={onToggleRefs}>
+          <Icon name="sidebar" />
+        </IconButton>
+      </span>
       {lead}
       {onBack && (
         <IconButton title="Back to the repositories" onClick={onBack}>

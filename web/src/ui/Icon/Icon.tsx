@@ -29,6 +29,7 @@ const PATHS = {
   chart: 'M2 13.5h12M4 11V8M7 11V4M10 11V6.5M13 11V9',
   tree: 'M2.5 2.5h4M4.5 2.5v9h3M4.5 6.5h3M9.5 5.5h4v2h-4zM9.5 10.5h4v2h-4z',
   list: 'M2 4h12M2 8h12M2 12h12',
+  sidebar: 'M1.5 2.5h13v11h-13zM5.5 2.5v11',
   file: 'M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3',
   editor: 'M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 2.5 7 13.5',
   diff: 'M4.5 2v6M1.5 5h6M8.5 11h6M5 14 11 2',
