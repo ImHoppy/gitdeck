@@ -45,7 +45,7 @@ pub fn forgejo_host(url: &str, hosts: &[String]) -> Option<String> {
     let (host, path) = parts(url)?;
     let segments: Vec<&str> = path.split('/').collect();
     let picture = segments.first() == Some(&"attachments") || matches!(segments.get(2), Some(&"attachments") | Some(&"raw"));
-    (picture && hosts.iter().any(|h| *h == host)).then_some(host)
+    (picture && hosts.contains(&host)).then_some(host)
 }
 
 /// Private repos' attachments need the login; it goes only to GitHub itself, never to camo or a

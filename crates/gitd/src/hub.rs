@@ -86,7 +86,7 @@ impl Hub {
 
     pub async fn publish(&self, id: RepoId) {
         if let Some(entry) = self.entries.get(&id) {
-            self.events.send(Event::RepoState(self.snapshot(entry.clone()).await));
+            self.events.send(Event::RepoState(Box::new(self.snapshot(entry.clone()).await)));
         }
     }
 
@@ -101,7 +101,7 @@ impl Hub {
                 return;
             }
         }
-        self.events.send(Event::RepoState(snapshot));
+        self.events.send(Event::RepoState(Box::new(snapshot)));
     }
 
     fn mark_written(&self, id: RepoId) {

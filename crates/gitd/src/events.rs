@@ -7,7 +7,7 @@ use tokio::sync::broadcast;
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "event", content = "data", rename_all = "kebab-case")]
 pub enum Event {
-    RepoState(RepoSnapshot),
+    RepoState(Box<RepoSnapshot>),
     CommandLog(CommandRecord),
     Job(JobUpdate),
     PullRequests(PrList),
